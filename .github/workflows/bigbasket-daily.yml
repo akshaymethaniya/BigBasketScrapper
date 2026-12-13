@@ -1,100 +1,99 @@
 name: BigBasket top discounts
 
 on:
- schedule:
-   # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
-   # Scheduled runs need the self-hosted runner to be online at that time.
-   - cron: '30 3 * * *'
- workflow_dispatch:
-   inputs:
-     categories:
-       description: 'Comma-separated main category slugs, or "all"'
-       required: false
-       default: 'all'
-     top:
-       description: 'Top N discounted products per category'
-       required: false
-       default: '5'
-     pincode:
-       description: '6-digit delivery pincode'
-       required: false
-       default: '411033'
+  schedule:
+    # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
+    # Scheduled runs need the self-hosted runner to be online at that time.
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: 'Comma-separated main category slugs, or "all"'
+        required: false
+        default: 'all'
+      top:
+        description: 'Top N discounted products per category'
+        required: false
+        default: '5'
+      pincode:
+        description: '6-digit delivery pincode'
+        required: false
+        default: '411033'
 
 permissions:
- contents: read
+  contents: read
 
 concurrency:
- group: bigbasket-scrape
- cancel-in-progress: false
+  group: bigbasket-scrape
+  cancel-in-progress: false
 
 jobs:
- scrape:
-   # Runs on your own Windows PC (BigBasket blocks GitHub's cloud servers).
-   # The runner must be installed and running: Settings → Actions → Runners shows it as Idle.
-   runs-on: [self-hosted, windows]
-   timeout-minutes: 180
-   defaults:
-     run:
-       shell: powershell
-   steps:
-     - name: Check out repository
-       uses: actions/checkout@v4
+  scrape:
+    # Runs on your own Windows PC (BigBasket blocks GitHub's cloud servers).
+    # The runner must be installed and running: Settings → Actions → Runners shows it as Idle.
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      # clean: false keeps node_modules in the workspace between runs (no cache upload/download needed).
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          clean: false
 
-     - name: Set up Node.js
-       uses: actions/setup-node@v4
-       with:
-         node-version: 20
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-     # Keep node_modules and the Playwright browser between runs, so later runs skip the downloads.
-     - name: Restore npm packages
-       id: nm
-       uses: actions/cache@v4
-       with:
-         path: node_modules
-         key: nm-windows-${{ hashFiles('package-lock.json') }}
+      # Runs npm ci only when package-lock.json changed since the last install.
+      - name: Install npm packages if needed
+        run: |
+          $hash = (Get-FileHash package-lock.json -Algorithm SHA256).Hash
+          $marker = 'node_modules/.deps-hash'
+          if ((Test-Path $marker) -and ((Get-Content $marker) -eq $hash)) {
+            Write-Host 'Dependencies unchanged, skipping npm ci'
+          } else {
+            npm ci
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            Set-Content -Path $marker -Value $hash
+          }
 
-     - name: Install npm packages
-       if: steps.nm.outputs.cache-hit != 'true'
-       run: npm ci
+      # Playwright keeps its browser in the user profile, so this only downloads when it is missing or outdated.
+      - name: Make sure Chromium is installed
+        run: npx playwright install chromium
 
-     - name: Restore Playwright browser
-       id: pw
-       uses: actions/cache@v4
-       with:
-         path: ~\AppData\Local\ms-playwright
-         key: pw-windows-${{ hashFiles('package-lock.json') }}
+      - name: Clear results from the previous run
+        run: Remove-Item -Path results -Recurse -Force -ErrorAction SilentlyContinue
 
-     - name: Install Chromium for Playwright
-       if: steps.pw.outputs.cache-hit != 'true'
-       run: npx playwright install chromium
+      - name: Run scraper
+        id: scrape
+        env:
+          CATS: ${{ inputs.categories || 'all' }}
+          TOP: ${{ inputs.top || '5' }}
+          PIN: ${{ inputs.pincode || '411033' }}
+        run: node bigbasket_top_products.js --categories=$env:CATS --top=$env:TOP --pincode=$env:PIN
 
-     - name: Run scraper
-       id: scrape
-       env:
-         CATS: ${{ inputs.categories || 'all' }}
-         TOP: ${{ inputs.top || '5' }}
-         PIN: ${{ inputs.pincode || '411033' }}
-       run: node bigbasket_top_products.js --categories=$env:CATS --top=$env:TOP --pincode=$env:PIN
+      - name: Save results as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bigbasket-results-${{ github.run_number }}
+          path: results/
+          retention-days: 30
+          if-no-files-found: warn
 
-     - name: Save results as artifact
-       if: always()
-       uses: actions/upload-artifact@v4
-       with:
-         name: bigbasket-results-${{ github.run_number }}
-         path: results/
-         retention-days: 30
-         if-no-files-found: warn
+      - name: Send Telegram message
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_OUTCOME: ${{ steps.scrape.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/notify-telegram.js
 
-     - name: Send Telegram message
-       if: always()
-       env:
-         TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-         TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-         RUN_OUTCOME: ${{ steps.scrape.outcome }}
-         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-       run: node scripts/notify-telegram.js
-
-     - name: Mark run as failed if scraper failed
-       if: steps.scrape.outcome != 'success'
-       run: exit 1
- 
+      - name: Mark run as failed if scraper failed
+        if: steps.scrape.outcome != 'success'
+        run: exit 1
