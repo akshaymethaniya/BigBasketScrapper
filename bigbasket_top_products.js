@@ -331,13 +331,31 @@ async function topForCategory(page, cat, cfg, topN) {
 // Returns the pincode BigBasket actually stored, which can differ from the one typed.
 async function setLocation(page, pincode) {
   log(`Setting location to pincode ${pincode}`);
-  const opened = await page.evaluate(() => {
-    const leaf = [...document.querySelectorAll('header *')].find((e) => e.offsetParent && e.children.length === 0 && /Showing products|Select Location|\d{6}/.test(e.innerText || ''));
+  // The header is rendered by JavaScript after the page loads, so wait for it and retry the search for a while.
+  await page.waitForSelector('header', { timeout: 15000 }).catch(() => {});
+  const findAndOpen = () => page.evaluate(() => {
+    const isLocationText = (t) => /Showing products|Select Location|Deliver(y)? to|\b\d{6}\b/i.test(t);
+    const candidates = [...document.querySelectorAll('header *, [class*="header" i] *, nav *')]
+      .filter((e) => e.offsetParent && e.children.length === 0 && isLocationText(e.innerText || ''));
+    const leaf = candidates[0];
     if (!leaf) return false;
     (leaf.closest('button, a, [role="button"]') || leaf).click();
     return true;
   });
-  if (!opened) throw new Error('Could not find the location button in the BigBasket header');
+  let opened = false;
+  for (let i = 0; i < 10 && !opened; i++) {
+    opened = await findAndOpen();
+    if (!opened) await sleep(1500);
+  }
+  if (!opened) {
+    const shot = path.join(DIR, 'results', `debug-location-${Date.now()}.png`);
+    fs.mkdirSync(path.dirname(shot), { recursive: true });
+    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    const info = await page.evaluate(() => ({ url: location.href, title: document.title, headerText: (document.querySelector('header') || document.body).innerText.slice(0, 300) })).catch(() => null);
+    log(`Location debug: ${JSON.stringify(info)}`);
+    log(`Screenshot saved to ${shot}`);
+    throw new Error('Could not find the location button in the BigBasket header');
+  }
 
   const search = page.locator('input[placeholder="Search for area or street name"]:visible').first();
   await search.waitFor({ timeout: 8000 }).catch(() => { throw new Error('The location picker did not open'); });
@@ -379,7 +397,8 @@ async function main() {
     } catch {
       browser = await chromium.launch({ headless: false });
     }
-    const page = await browser.newPage();
+    // A wide viewport keeps the full header (with the location button) visible; small viewports collapse it.
+    const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
     log(`Opening ${HOME_PAGE}`);
     await page.goto(HOME_PAGE, { waitUntil: 'domcontentloaded' });
     await sleep(2500);
@@ -387,7 +406,18 @@ async function main() {
     if (args.pincode) {
       emit({ slug: 'location', state: 'running', message: `pincode ${args.pincode}` });
       try {
-        storedPincode = await setLocation(page, args.pincode);
+        // The header sometimes renders late or differently on a given load, so reload and retry a few times.
+        for (let attempt = 1; ; attempt++) {
+          try {
+            storedPincode = await setLocation(page, args.pincode);
+            break;
+          } catch (e) {
+            if (attempt >= 3) throw e;
+            log(`Location attempt ${attempt} failed (${e.message}). Reloading and trying again.`);
+            await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+            await sleep(3000);
+          }
+        }
       } catch (e) {
         emit({ slug: 'location', state: 'error', message: e.message });
         throw e;
