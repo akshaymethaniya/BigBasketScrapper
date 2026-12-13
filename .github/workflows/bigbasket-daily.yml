@@ -1,0 +1,81 @@
+name: BigBasket top discounts
+
+on:
+  schedule:
+    # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: 'Comma-separated main category slugs, or "all"'
+        required: false
+        default: 'all'
+      top:
+        description: 'Top N discounted products per category'
+        required: false
+        default: '5'
+      pincode:
+        description: '6-digit delivery pincode'
+        required: false
+        default: '411033'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bigbasket-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Install Chromium and virtual display
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+
+      - name: Run scraper
+        id: scrape
+        env:
+          CATS: ${{ inputs.categories || 'all' }}
+          TOP: ${{ inputs.top || '5' }}
+          PIN: ${{ inputs.pincode || '411033' }}
+        # The script opens a visible browser (headless: false), so it runs under xvfb-run.
+        run: xvfb-run -a node bigbasket_top_products.js --categories="$CATS" --top="$TOP" --pincode="$PIN"
+
+      - name: Save results as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bigbasket-results-${{ github.run_number }}
+          path: results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Send Telegram message
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_OUTCOME: ${{ steps.scrape.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/notify-telegram.js
+
+      - name: Mark run as failed if scraper failed
+        if: steps.scrape.outcome != 'success'
+        run: exit 1

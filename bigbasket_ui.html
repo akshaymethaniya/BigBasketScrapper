@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BigBasket: best discounts</title>
+<script>
+  // Apply the saved theme before the page paints, so there is no flash of the wrong colours.
+  (function () {
+    var saved = localStorage.getItem('bb-theme');
+    var system = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = saved || system;
+  })();
+</script>
+<style>
+  /* Colours live in these variables so light and dark mode share the same rules. */
+  :root {
+    --bg: #f5f7fa; --card: #ffffff; --ink: #1f2933; --muted: #64748b; --line: #e2e8f0;
+    --hover: #f8fafc; --input: #ffffff; --btn: #ffffff; --btn-border: #cbd5e1; --btn-hover: #94a3b8;
+    --panel: #f8fafc; --chip: #e8f5e9; --chip-text: #1b5e20;
+    --green: #2e7d32; --green-dark: #1b5e20; --green-text: #1b5e20; --red: #c62828; --red-dark: #a51f1f;
+    --pill-bg: #dcfce7; --pill-text: #1b5e20; --link: #0b5cad; --bar: #e2e8f0; --step-idle: #eef2f6;
+    --run-bg: #fffbeb; --run-line: #fcd34d; --run-text: #8a5a00;
+    --warn-bg: #fff7ed; --warn-line: #fdba74; --warn-text: #9a3412;
+    --ok-bg: #f0fdf4; --ok-line: #86efac;
+    --bad-bg: #fef2f2; --bad-line: #fca5a5; --bad-text: #991b1b;
+    color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    --bg: #0b1220; --card: #121a2b; --ink: #e5e7eb; --muted: #94a3b8; --line: #26334a;
+    --hover: #1a2438; --input: #0f1829; --btn: #1a2438; --btn-border: #334155; --btn-hover: #64748b;
+    --panel: #0f1829; --chip: #123524; --chip-text: #86efac;
+    --green: #2e7d32; --green-dark: #1b5e20; --green-text: #86efac; --red: #dc2626; --red-dark: #b91c1c;
+    --pill-bg: #123524; --pill-text: #86efac; --link: #7dd3fc; --bar: #1e293b; --step-idle: #1e293b;
+    --run-bg: #33290f; --run-line: #854d0e; --run-text: #fcd34d;
+    --warn-bg: #33210f; --warn-line: #9a3412; --warn-text: #fdba74;
+    --ok-bg: #0f2a1c; --ok-line: #166534;
+    --bad-bg: #3b1414; --bad-line: #991b1b; --bad-text: #fca5a5;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; } /* keeps the scrollbar space fixed so the layout doesn't jump */
+  body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; transition: background .2s ease, color .2s ease; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 21px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .loc { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 12px; border: 1px solid var(--btn-border); border-radius: 999px; background: var(--input); cursor: text; transition: border-color .15s ease, box-shadow .15s ease; min-width: 240px; }
+  .loc:hover { border-color: var(--btn-hover); }
+  .loc:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px var(--pill-bg); }
+  .loc svg { width: 20px; height: 20px; flex: none; color: var(--green-text); }
+  .loc-text { display: flex; flex-direction: column; min-width: 0; }
+  .loc-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); line-height: 1.2; }
+  .loc input { border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 0; width: 100%; min-width: 0; }
+  .loc input::placeholder { color: var(--muted); font-weight: 400; }
+  .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; flex: none; }
+  .icon-btn svg { width: 20px; height: 20px; }
+  .wrap { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px; padding: 20px 28px 40px; align-items: start; }
+  /* left column (categories, top N, location, run) stays in view while the results scroll */
+  .wrap > div:first-child { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; padding-right: 4px; }
+  .wrap > div:first-child .card + .card { margin-top: 12px !important; }
+  .wrap > div:first-child .hint { margin-bottom: 8px; }
+  .wrap > div:first-child .search { margin-bottom: 8px; }
+  .wrap > div:first-child .actions { margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .step { font-weight: 600; color: var(--green-text); }
+
+  /* categories */
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .search { width: 100%; padding: 9px 11px; border: 1px solid var(--btn-border); border-radius: 8px; font: inherit; margin-bottom: 10px; background: var(--input); color: var(--ink); }
+  .list { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:last-child { border-bottom: 0; }
+  .item:hover { background: var(--hover); }
+  .item input { width: 18px; height: 18px; accent-color: var(--green); flex: none; }
+  .item .name { font-weight: 500; }
+  .item .sub { color: var(--muted); font-size: 12px; }
+  .empty-search { padding: 14px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; min-height: 24px; }
+  .chip { background: var(--chip); color: var(--chip-text); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+
+  /* controls */
+  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--btn-border); background: var(--btn); color: var(--ink); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--btn-hover); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--green-dark); }
+  button.danger { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+  button.danger:hover:not(:disabled) { background: var(--red-dark); }
+  button.small { padding: 6px 10px; font-size: 13px; }
+  .topn { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .topn input[type=range] { flex: 1; accent-color: var(--green); }
+  .topn output { min-width: 84px; font-weight: 600; text-align: right; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .actions .primary, .actions .danger { flex: 1; padding: 12px 16px; font-size: 15px; }
+  .clearbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+  .clearbar:empty { display: none; }
+
+  /* full product list per category */
+  [hidden] { display: none !important; }
+  .muted { color: var(--muted); }
+  .seg { display: inline-flex; gap: 4px; padding: 4px; margin: 12px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .seg-btn { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .seg-btn:hover:not(:disabled) { color: var(--ink); border-color: transparent; }
+  .seg-btn.active { background: var(--green); color: #fff; }
+  .seg-btn:disabled { opacity: .4; }
+  .view { overflow-x: auto; }
+  /* scrollable product table with a header that stays on top while scrolling */
+  .table-scroll { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .table-scroll thead th { position: sticky; top: 0; background: var(--card); z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
+  /* fixed column widths: the table no longer changes width from page to page, which caused the shaking */
+  .view table, .all-box table { table-layout: fixed; width: 100%; }
+  .view th:nth-child(1), .all-box th:nth-child(1) { width: 44px; }
+  .view th:nth-child(3), .all-box th:nth-child(3),
+  .view th:nth-child(4), .all-box th:nth-child(4) { width: 96px; }
+  .view th:nth-child(5), .all-box th:nth-child(5) { width: 110px; }
+  .view th:nth-child(6), .all-box th:nth-child(6) { width: 140px; }
+  .view td, .all-box td { overflow-wrap: anywhere; }
+  .all-note { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  #view-all-0, [id^="view-all-"] { min-height: 420px; } /* keeps the height steady between pages */
+  .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .pager-info { color: var(--muted); font-size: 13px; }
+
+  /* banner */
+  .banner { border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; border: 1px solid var(--line); background: var(--panel); }
+  .banner .title { font-weight: 700; font-size: 14px; display: inline; }
+  .banner .text { color: var(--muted); font-size: 13px; display: inline; margin-left: 6px; }
+  .banner.running { background: var(--run-bg); border-color: var(--run-line); }
+  .banner.stopping, .banner.stopped { background: var(--warn-bg); border-color: var(--warn-line); }
+  .banner.done { background: var(--ok-bg); border-color: var(--ok-line); }
+  .banner.error { background: var(--bad-bg); border-color: var(--bad-line); }
+  .bar { height: 5px; background: var(--bar); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; width: 0; background: var(--green); transition: width .4s ease; }
+  .bar.indeterminate > div { width: 35%; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  .meta { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  /* progress: open while a search runs, collapsed once results are in */
+  .progress { margin-bottom: 14px; }
+  .progress > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0; list-style: none; }
+  .progress > summary::-webkit-details-marker { display: none; }
+  .progress > summary::before { content: "▸ "; display: inline-block; transition: transform .15s ease; }
+  .progress[open] > summary::before { transform: rotate(90deg); }
+  .progress .steps { margin-top: 8px; }
+
+  /* step cards: one per selected category, updated in place */
+  .steps { display: grid; gap: 8px; margin-bottom: 16px; }
+  .steps:empty { display: none; }
+  .step-card { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--card); }
+  .step-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--step-idle); color: var(--muted); font-weight: 700; font-size: 13px; }
+  .step-name { font-weight: 600; font-size: 14px; }
+  .step-detail { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .step-msg { color: var(--bad-text); font-size: 12.5px; margin-top: 3px; }
+  .step-bar { height: 6px; background: var(--bar); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .step-bar > div { height: 100%; width: 0; background: var(--green); transition: width .3s ease; }
+  .step-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .icon-only { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; }
+  .icon-only svg { width: 15px; height: 15px; }
+  .skip-btn.pending { color: var(--green-text); border-color: var(--green); }
+  .skip-btn:disabled { opacity: .6; }
+  .step-card.skipped, .step-card.will-skip { opacity: .55; }
+  .step-card.skipped .step-name, .step-card.will-skip .step-name { text-decoration: line-through; }
+  .step-card.skipped .step-num, .step-card.will-skip .step-num { background: var(--step-idle); color: var(--muted); }
+  .step-card.skipped .skip-btn, .step-card.will-skip .skip-btn { opacity: 1; }
+  .step-card.will-skip .step-state { background: var(--warn-bg); color: var(--warn-text); }
+  .step-state { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap; background: var(--step-idle); color: var(--muted); }
+  .step-card.running .step-state { background: var(--run-bg); color: var(--run-text); }
+  .step-card.running .step-num { background: var(--run-line); color: var(--run-text); }
+  .step-card.done .step-state { background: var(--pill-bg); color: var(--pill-text); }
+  .step-card.done .step-num { background: var(--green); color: #fff; }
+  .step-card.error .step-state, .step-card.stopped .step-state { background: var(--bad-bg); color: var(--bad-text); }
+  .step-card.error .step-num, .step-card.stopped .step-num { background: var(--bad-line); color: var(--bad-text); }
+
+  /* results */
+  .results h2 { font-size: 17px; margin: 0 0 4px; }
+  .cat { margin-top: 12px; background: var(--hover); border-radius: 10px; padding: 0 14px; }
+  .cat[open] { padding-bottom: 12px; }
+  .cat > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0 12px 22px; font-weight: 700; font-size: 16px; position: relative; }
+  .cat > summary::-webkit-details-marker { display: none; }
+  .cat > summary::before { content: "▸"; color: var(--muted); margin-right: 8px; transition: transform .2s ease; display: inline-block; }
+  .cat[open] > summary::before { transform: rotate(90deg); }
+  .cat > summary::before { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; }
+  .cat[open] > summary::before { transform: translateY(-50%) rotate(90deg); }
+  .cat > summary .cat-name { text-align: left; flex: 1; }
+  .cat > summary .cat-count { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--step-idle); border-radius: 999px; padding: 3px 10px; }
+  .cat .meta { margin-top: 0; }
+  .avail { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .avail.in { background: var(--pill-bg); color: var(--pill-text); }
+  .avail.out { background: var(--bad-bg); color: var(--bad-text); }
+  .avail.unknown { background: var(--step-idle); color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.rank { width: 46px; color: var(--muted); }
+  td.off { width: 110px; }
+  th.num, td.num { text-align: right; white-space: nowrap; }
+  td.price { font-weight: 600; }
+  td.mrp { color: var(--muted); text-decoration: line-through; }
+  .pill { display: inline-block; background: var(--pill-bg); color: var(--pill-text); font-weight: 700; border-radius: 6px; padding: 3px 8px; }
+  td a { color: var(--link); text-decoration: none; }
+  td a:hover { text-decoration: underline; }
+  .none { color: var(--muted); padding: 8px 0; }
+  .notice { border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+  .notice.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .notice.bad { background: var(--bad-bg); color: var(--bad-text); }
+  .placeholder { color: var(--muted); text-align: center; padding: 40px 10px; }
+
+  /* one results table: heading, filters, sortable columns */
+  .res-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 10px; }
+  .res-head h2 { margin: 0; font-size: 17px; }
+  .res-sub { color: var(--muted); font-size: 13px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .toolbar input[type=search], .toolbar select, .toolbar input[type=number] { font: inherit; font-size: 13px; padding: 7px 9px; border: 1px solid var(--btn-border); border-radius: 8px; background: var(--input); color: var(--ink); }
+  .toolbar .tb-search { flex: 1 1 200px; min-width: 180px; }
+  .toolbar input[type=number] { width: 72px; }
+  .tb-min, .tb-chk { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .tb-chk input { accent-color: var(--green); }
+  .toolbar button { font-size: 13px; }
+  .count { color: var(--muted); font-size: 13px; margin: 8px 0 6px; }
+  .table-scroll.tall { max-height: 68vh; }
+  #allTable { table-layout: fixed; width: 100%; min-width: 100%; } /* always spans the full box; the Product column takes the spare width */
+  #allTable th.sortable { cursor: pointer; user-select: none; }
+  #allTable th.sortable:hover { color: var(--ink); }
+  #allTable th .arrow { color: var(--green-text); font-size: 10px; margin-left: 2px; }
+  /* percentages: the columns grow and shrink with the window; Product takes whatever is left */
+  #allTable th:nth-child(1) { width: 3%; }
+  #allTable th:nth-child(2) { width: 7%; }
+  #allTable th:nth-child(3) { width: 43%; }
+  #allTable th:nth-child(4) { width: 13%; }
+  #allTable th:nth-child(5) { width: 11%; }
+  #allTable th:nth-child(6) { width: 10%; }
+  #allTable th:nth-child(7) { width: 13%; }
+  #allTable td.thumb { padding-top: 6px; padding-bottom: 6px; }
+  #allTable td.thumb img { display: block; width: 48px; height: 48px; object-fit: contain; border-radius: 6px; background: #fff; }
+  #allTable .thumb-empty { display: block; width: 48px; height: 48px; border-radius: 6px; background: var(--step-idle); }
+  #allTable .price { font-weight: 600; }
+  #allTable .mrp { color: var(--muted); text-decoration: line-through; font-size: 12.5px; }
+  #allTable td { overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  .seg { display: inline-flex; margin-left: auto; border: 1px solid var(--btn-border); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 13px; padding: 6px 12px; border: 0; background: var(--panel); color: var(--muted); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--green-text); color: #fff; }
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 14px; }
+  .pcard { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .pcard:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10); }
+  .pimg { position: relative; display: flex; align-items: center; justify-content: center; height: 170px; padding: 12px; background: #fff; }
+  .off-badge { position: absolute; top: 10px; left: 10px; z-index: 1; padding: 5px 10px; border-radius: 6px; background: #052e16; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: 0.2px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+  .pimg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .pimg .thumb-empty { width: 100%; height: 100%; }
+  .pbody { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 12px 14px 14px; }
+  .pname { font-weight: 600; font-size: 14px; line-height: 1.35; color: var(--ink); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .pname:hover { text-decoration: underline; }
+  .pcat { font-size: 12px; color: var(--muted); }
+  .pprice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: auto; padding-top: 6px; }
+  .pprice .price { font-size: 18px; font-weight: 700; }
+  .pprice .sep { color: var(--muted); }
+  .pprice .mrp { color: var(--muted); text-decoration: line-through; font-size: 13px; }
+  .pfoot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .grid-more { grid-column: 1 / -1; text-align: center; }
+  .cat-cell { color: var(--muted); font-size: 13px; }
+
+  /* category checklist in the filter bar */
+  .catpick { position: relative; }
+  .catpick-btn { list-style: none; cursor: pointer; font-size: 13px; padding: 7px 12px; border: 1px solid var(--btn-border); border-radius: 8px; background: var(--input); color: var(--ink); user-select: none; }
+  .catpick-btn::-webkit-details-marker { display: none; }
+  .catpick-count { color: var(--green-text); font-weight: 600; margin-left: 4px; }
+  .catpick-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 260px; max-height: 320px; overflow: auto; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0, 0, 0, .2); }
+  .catpick-tools { display: flex; gap: 6px; margin-bottom: 6px; }
+  .catpick-item { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .catpick-item:hover { background: var(--hover); }
+  .catpick-item input { accent-color: var(--green); width: 16px; height: 16px; }
+
+  /* custom confirm dialog */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 20px; width: 100%; max-width: 380px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
+  .modal h3 { margin: 0 0 6px; font-size: 16px; }
+  .modal p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .modal .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+  @media (max-width: 880px) { .wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BigBasket: best discounts</h1>
+    <p>Find the biggest discounts in the categories you pick. Results open in a browser window while they load.</p>
+  </div>
+  <div class="header-right">
+    <label class="loc" title="Optional: search from this delivery pincode">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>
+      <span class="loc-text">
+        <span class="loc-label">Deliver to</span>
+        <input type="text" id="pincode" inputmode="numeric" maxlength="6" value="411033" placeholder="Pincode (optional)" aria-label="Pincode">
+      </span>
+    </label>
+    <button class="theme-toggle icon-btn" id="theme" type="button" aria-label="Switch theme" title="Switch theme"></button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- Left: choose -->
+  <div>
+    <section class="card">
+      <h2><span class="step">Step 1</span> Choose categories</h2>
+      <p class="hint">Tick the main categories you want to check.</p>
+
+      <div class="tools">
+        <button class="small" id="selAll" type="button">Select all</button>
+        <button class="small" id="selNone" type="button">Clear</button>
+      </div>
+      <input class="search" id="search" type="search" placeholder="Search categories…" aria-label="Search categories">
+
+      <div class="list" id="list"><div class="empty-search">Loading categories…</div></div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <h2><span class="step">Step 2</span> How many top products?</h2>
+      <p class="hint">Top products by discount, per category.</p>
+      <div class="topn">
+        <input type="range" id="topRange" min="1" max="50" value="5" aria-label="Top N">
+        <output id="topOut">Top 5</output>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="primary" id="run" type="button">Find best discounts</button>
+      <button class="danger" id="stop" type="button" disabled>Stop</button>
+    </div>
+    <p class="hint" id="runHint" style="margin-top:10px"></p>
+  </div>
+
+  <!-- Right: progress and results -->
+  <div>
+    <section class="card">
+      <div class="banner" id="banner">
+        <div class="title" id="bannerTitle">Ready when you are</div>
+        <div class="text" id="bannerText">Pick categories on the left and press “Find best discounts”.</div>
+        <div class="bar" id="bar"><div id="barFill"></div></div>
+        <div class="meta" id="meta"></div>
+      </div>
+
+      <details class="progress" id="progress">
+        <summary>Progress by category</summary>
+        <div class="steps" id="steps"></div>
+      </details>
+
+      <div class="clearbar">
+        <button class="small" id="clear" type="button" disabled>Clear results</button>
+        <span class="hint" id="clearHint" style="margin:0"></span>
+      </div>
+
+      <div class="results" id="results"><div class="placeholder">Your results will appear here.</div></div>
+    </section>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <div class="modal-actions">
+      <button type="button" id="modalCancel">Cancel</button>
+      <button type="button" id="modalOk" class="danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let categories = [];
+let lastResultVersion = null;
+let lastRunning = false;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Availability as the site reports it. "Add" means the item can be added to the cart.
+function availabilityBadge(a) {
+  if (!a) return '<span class="avail unknown">Unknown</span>';
+  if (a.notForSale) return '<span class="avail out">Not for sale</span>';
+  if (a.button === 'Add') return '<span class="avail in">Available</span>';
+  if (a.button) return `<span class="avail out">${esc(a.button)}</span>`;
+  return `<span class="avail unknown">${esc(a.status || 'Unknown')}</span>`;
+}
+const money = (v) => (v == null || isNaN(v) ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
+
+// ---------- theme ----------
+
+// Icons show the mode you will switch to: a moon in light mode, a sun in dark mode.
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('bb-theme', theme);
+  const dark = theme === 'dark';
+  $('theme').innerHTML = dark ? ICON_SUN : ICON_MOON;
+  $('theme').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  $('theme').title = dark ? 'Light mode' : 'Dark mode';
+}
+
+$('theme').addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+
+// ---------- categories ----------
+
+function selectedSlugs() {
+  return [...document.querySelectorAll('#list input:checked')].map((i) => i.value);
+}
+
+function renderChips() {
+  const picked = categories.filter((c) => selectedSlugs().includes(c.slug));
+  $('chips').innerHTML = picked.length
+    ? picked.map((c) => `<span class="chip">${esc(c.name)}</span>`).join('')
+    : '<span class="hint" style="margin:0">Nothing selected yet.</span>';
+  $('runHint').textContent = picked.length
+    ? `Will check ${plural(picked.length, 'category', 'categories')}, top ${$('topRange').value} in each.`
+    : 'Select at least one category to continue.';
+  $('run').disabled = picked.length === 0 || lastRunning;
+}
+
+function renderList() {
+  const q = $('search').value.trim().toLowerCase();
+  const picked = new Set(selectedSlugs());
+  const shown = categories.filter((c) => !q || c.name.toLowerCase().includes(q) || c.slug.includes(q));
+  $('list').innerHTML = shown.length
+    ? shown.map((c) => `
+      <label class="item">
+        <input type="checkbox" value="${esc(c.slug)}" ${picked.has(c.slug) ? 'checked' : ''}>
+        <span>
+          <div class="name">${esc(c.name)}</div>
+          <div class="sub">${plural(c.subcategoryCount, 'subcategory', 'subcategories')}</div>
+        </span>
+      </label>`).join('')
+    : '<div class="empty-search">No category matches “' + esc(q) + '”.</div>';
+  document.querySelectorAll('#list input').forEach((i) => i.addEventListener('change', renderChips));
+  renderChips();
+}
+
+async function loadCategories() {
+  const data = await (await fetch('/api/categories')).json();
+  categories = data.categories;
+  $('topRange').max = data.maxTop;
+  $('topRange').value = data.defaults.topN || 5;
+  $('topOut').textContent = `Top ${$('topRange').value}`;
+  // Pre-tick only what the config file asks for (empty by default).
+  const preset = new Set(data.defaults.categories);
+  categories.forEach((c) => (c.preset = preset.has(c.slug)));
+  renderList();
+  document.querySelectorAll('#list input').forEach((i) => {
+    const c = categories.find((x) => x.slug === i.value);
+    if (c && c.preset) i.checked = true;
+  });
+  renderChips();
+}
+
+// ---------- status, progress and results ----------
+
+function setBanner(kind, title, text) {
+  $('banner').className = `banner ${kind}`;
+  $('bannerTitle').textContent = title;
+  $('bannerText').textContent = text;
+}
+
+// ---------- results: one table for every category ----------
+
+const TABLE_PAGE = 100;                          // rows drawn at a time; "Show more" adds the next batch
+let tableLimit = TABLE_PAGE;
+let view = localStorage.getItem('bb-view') === 'grid' ? 'grid' : 'table'; // 'table' or 'grid'
+let lastTableSig = '';
+let tableRows = [];                              // every product from every category, flattened
+let allCats = [];                                // category names in the current results
+let excludedCats = new Set();                    // categories the user has unticked in the filter (all others are shown)
+const tableSort = { key: 'discount', dir: 'desc' }; // default: highest discount first
+
+// Availability as a filter key and a plain label (the badge HTML is built separately).
+function availKey(a) {
+  if (!a) return 'unknown';
+  if (a.notForSale) return 'out';
+  if (a.button === 'Add') return 'in';
+  if (a.button) return 'out';
+  return 'unknown';
+}
+function availText(a) {
+  if (!a) return 'Unknown';
+  if (a.notForSale) return 'Not for sale';
+  if (a.button === 'Add') return 'Available';
+  return a.button || a.status || 'Unknown';
+}
+
+// Flattens the result file. "Top N" marks the first N discounted products of each category.
+function buildRows(data) {
+  const rows = [];
+  for (const r of data.results) {
+    let discounted = 0;
+    for (const p of r.all || r.top || []) {
+      if (p.discount > 0) discounted++;
+      rows.push({
+        name: p.name,
+        url: p.url,
+        image: p.image || null,
+        category: r.path,
+        nameLc: p.name.toLowerCase(), // lowercase once, so search and sort do not repeat this
+        catLc: r.path.toLowerCase(),
+        price: p.price,
+        mrp: p.mrp,
+        discount: p.discount || 0,
+        availability: p.availability,
+        avail: availKey(p.availability),
+        availLabel: availText(p.availability),
+        availLc: availText(p.availability).toLowerCase(),
+        inTop: p.discount > 0 && discounted <= data.topN,
+      });
+    }
+  }
+  return rows;
+}
+
+function renderResults(data) {
+  const box = $('results');
+  if (!data || !data.results) {
+    tableRows = [];
+    box.innerHTML = '<div class="placeholder">No results were saved.</div>';
+    return;
+  }
+  tableRows = buildRows(data);
+  // Results arrive one category at a time: keep the filters and sort the user has set.
+  const firstTime = !$('allTable');
+  const kept = firstTime ? null : {
+    fSearch: $('fSearch')?.value || '', fAvail: $('fAvail')?.value || '',
+    fMin: $('fMin')?.value || '', fDisc: !!$('fDisc')?.checked, fTopN: !!$('fTopN')?.checked,
+  };
+  if (firstTime) { tableSort.key = 'discount'; tableSort.dir = 'desc'; excludedCats = new Set(); }
+  allCats = [...new Set(data.results.map((r) => r.path))];
+  if (!lastRunning) $('progress').open = false; // finished: collapse the progress list
+
+  let html = '';
+  if (data.stoppedEarly) {
+    html += `<div class="notice warn">You stopped the search early. Only the categories finished before the stop are shown.</div>`;
+  }
+  if (!data.results.length) {
+    html += '<div class="none">No category finished, so there is nothing to show yet.</div>';
+  } else {
+    const cats = allCats;
+    html += `<div class="res-head">
+        <h2>All products, highest discount first</h2>
+        <span class="res-sub">${plural(data.results.length, 'category', 'categories')} · top ${esc(data.topN)} per category</span>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-view="table" aria-pressed="${view === 'table'}">Table</button>
+          <button type="button" data-view="grid" aria-pressed="${view === 'grid'}">Grid</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="fSearch" class="tb-search" placeholder="Search products…" aria-label="Search products">
+        <details class="catpick" id="fCatWrap">
+          <summary class="catpick-btn">Categories <span class="catpick-count" id="fCatCount"></span></summary>
+          <div class="catpick-panel">
+            <div class="catpick-tools">
+              <button class="small" type="button" data-act="all">Select all</button>
+              <button class="small" type="button" data-act="none">Clear</button>
+            </div>
+            ${cats.map((c) => `<label class="catpick-item"><input type="checkbox" class="fCatBox" value="${esc(c)}" ${excludedCats.has(c) ? '' : 'checked'}> <span>${esc(c)}</span></label>`).join('')}
+          </div>
+        </details>
+        <select id="fAvail" aria-label="Availability">
+          <option value="">Any availability</option>
+          <option value="in">Available</option>
+          <option value="out">Not available</option>
+          <option value="unknown">Unknown</option>
+        </select>
+        <label class="tb-min">Min discount <input type="number" id="fMin" min="0" max="100" placeholder="0" aria-label="Minimum discount"> %</label>
+        <label class="tb-chk"><input type="checkbox" id="fDisc"> Discounted only</label>
+        <label class="tb-chk"><input type="checkbox" id="fTopN"> Top ${esc(data.topN)} per category only</label>
+        <select id="gSort" aria-label="Sort products" hidden>
+          <option value="discount:desc">Discount: high to low</option>
+          <option value="discount:asc">Discount: low to high</option>
+          <option value="price:asc">Price: low to high</option>
+          <option value="price:desc">Price: high to low</option>
+          <option value="name:asc">Name: A to Z</option>
+          <option value="name:desc">Name: Z to A</option>
+          <option value="category:asc">Category: A to Z</option>
+          <option value="avail:asc">Availability</option>
+        </select>
+        <button class="small" type="button" id="fReset">Reset filters</button>
+      </div>
+      <div class="count" id="fCount"></div>
+      <div class="table-scroll tall" id="tableWrap">
+        <table id="allTable">
+          <thead><tr>
+            <th>#</th>
+            <th>Image</th>
+            <th data-key="name" class="sortable">Product <span class="arrow"></span></th>
+            <th data-key="category" class="sortable">Category <span class="arrow"></span></th>
+            <th data-key="price" class="num sortable">Price <span class="arrow"></span></th>
+            <th data-key="discount" class="sortable">Discount <span class="arrow"></span></th>
+            <th data-key="avail" class="sortable">Availability <span class="arrow"></span></th>
+          </tr></thead>
+          <tbody id="allBody"></tbody>
+        </table>
+      </div>
+      <div class="table-scroll tall" id="gridWrap" hidden><div class="grid-cards" id="allGrid"></div></div>`;
+  }
+  if (data.errors && data.errors.length) {
+    html += `<div class="notice bad"><strong>Some categories could not be checked:</strong><ul style="margin:6px 0 0 18px">${data.errors.map((e) => `<li>${esc(e.slug)}: ${esc(e.error)}</li>`).join('')}</ul></div>`;
+  }
+  const catWasOpen = !!$('fCatWrap')?.open; // the redraw during a run must not close the category list
+  box.innerHTML = html;
+  if (catWasOpen) $('fCatWrap').open = true;
+  if (kept) {
+    $('fSearch').value = kept.fSearch;
+    $('fAvail').value = kept.fAvail;
+    $('fMin').value = kept.fMin;
+    $('fDisc').checked = kept.fDisc;
+    $('fTopN').checked = kept.fTopN;
+  }
+  applyView();
+  renderTable();
+}
+
+// Shows the table or the grid, and the sort menu that only the grid needs.
+function applyView() {
+  if (!$('tableWrap')) return;
+  const grid = view === 'grid';
+  $('tableWrap').hidden = grid;
+  $('gridWrap').hidden = !grid;
+  $('gSort').hidden = !grid;
+  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+}
+
+// Grid cards: same rows, same batches, same "Show more" button as the table.
+function cardHtml(r) {
+  return `<article class="pcard">
+            <div class="pimg">${r.discount > 0 ? `<span class="off-badge">${r.discount}% off</span>` : ''}${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : '<span class="thumb-empty"></span>'}</div>
+            <div class="pbody">
+              <a class="pname" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}">${esc(r.name)}</a>
+              <div class="pcat">${esc(r.category)}</div>
+              <div class="pprice"><span class="price">${money(r.price)}</span>${r.mrp != null && r.mrp !== r.price ? `<span class="sep">/</span><span class="mrp">${money(r.mrp)}</span>` : ''}</div>
+              <div class="pfoot">${availabilityBadge(r.availability)}</div>
+            </div>
+          </article>`;
+}
+function drawGrid(rows, moreLeft) {
+  const box = $('allGrid');
+  box.innerHTML = rows.length ? rows.map(cardHtml).join('') : '<div class="none">No products match these filters.</div>';
+  if (moreLeft > 0) {
+    box.insertAdjacentHTML('beforeend', `<div class="grid-more"><button class="small" type="button" id="moreRows">Show ${Math.min(moreLeft, TABLE_PAGE)} more (${moreLeft.toLocaleString()} left)</button></div>`);
+  }
+}
+
+// Applies the filters, then the sort, and draws the rows.
+function filteredRows() {
+  const q = ($('fSearch')?.value || '').trim().toLowerCase();
+  const av = $('fAvail')?.value || '';
+  const min = Number($('fMin')?.value) || 0;
+  const discOnly = !!$('fDisc')?.checked;
+  const topOnly = !!$('fTopN')?.checked;
+  return tableRows.filter((r) =>
+    (!q || r.nameLc.includes(q)) &&
+    !excludedCats.has(r.category) &&
+    (!av || r.avail === av) &&
+    r.discount >= min &&
+    (!discOnly || r.discount > 0) &&
+    (!topOnly || r.inTop));
+}
+
+const SORT_VALUE = {
+  name: (r) => r.nameLc,
+  category: (r) => r.catLc,
+  price: (r) => r.price,
+  mrp: (r) => r.mrp,
+  discount: (r) => r.discount,
+  avail: (r) => r.availLc,
+};
+
+function sortedRows(rows) {
+  const get = SORT_VALUE[tableSort.key];
+  const dir = tableSort.dir === 'asc' ? 1 : -1;
+  return rows.slice().sort((a, b) => {
+    const x = get(a);
+    const y = get(b);
+    const xMissing = x == null;
+    const yMissing = y == null;
+    if (xMissing || yMissing) return xMissing === yMissing ? 0 : xMissing ? 1 : -1; // missing values always last
+    if (x < y) return -dir;
+    if (x > y) return dir;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function renderTable() {
+  if (!$('allBody')) return;
+  const grid = view === 'grid';
+  const matching = sortedRows(filteredRows());
+  // A new filter or sort starts again at the first batch; redraws from new results keep the batch size.
+  const sig = [$('fSearch')?.value, $('fAvail')?.value, $('fMin')?.value, $('fDisc')?.checked, $('fTopN')?.checked,
+    tableSort.key, tableSort.dir, [...excludedCats].join(',')].join('|');
+  if (sig !== lastTableSig) { tableLimit = TABLE_PAGE; lastTableSig = sig; }
+  const rows = matching.slice(0, tableLimit);
+  const moreLeft = matching.length - rows.length;
+  if (grid) drawGrid(rows, moreLeft);
+  else $('allBody').innerHTML = rows.length
+    ? rows.map((r, i) => `
+          <tr>
+            <td class="rank">${i + 1}</td>
+            <td class="thumb">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" width="48" height="48">` : '<span class="thumb-empty"></span>'}</td>
+            <td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
+            <td class="cat-cell">${esc(r.category)}</td>
+            <td class="num"><span class="price">${money(r.price)}</span>${r.mrp != null && r.mrp !== r.price ? `<div class="mrp">${money(r.mrp)}</div>` : ''}</td>
+            <td class="off">${r.discount > 0 ? `<span class="pill">${r.discount}% off</span>` : '<span class="muted">No discount</span>'}</td>
+            <td>${availabilityBadge(r.availability)}</td>
+          </tr>`).join('')
+    : '<tr><td colspan="8" class="none">No products match these filters.</td></tr>';
+  if (moreLeft > 0 && !grid) {
+    $('allBody').insertAdjacentHTML('beforeend', `<tr class="more-row"><td colspan="8"><button class="small" type="button" id="moreRows">Show ${Math.min(moreLeft, TABLE_PAGE)} more (${moreLeft.toLocaleString()} left)</button></td></tr>`);
+  }
+  $('fCount').textContent = `Showing ${rows.length.toLocaleString()} of ${matching.length.toLocaleString()} matching products (${tableRows.length.toLocaleString()} in total)`;
+  const shownCats = allCats.length - allCats.filter((c) => excludedCats.has(c)).length;
+  if ($('fCatCount')) $('fCatCount').textContent = shownCats === allCats.length ? 'All' : `${shownCats} of ${allCats.length}`;
+  if ($('gSort')) $('gSort').value = `${tableSort.key}:${tableSort.dir}`; // blank when the sort has no menu entry
+  document.querySelectorAll('#allTable th[data-key]').forEach((th) => {
+    const on = th.dataset.key === tableSort.key;
+    th.setAttribute('aria-sort', on ? (tableSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    th.querySelector('.arrow').textContent = on ? (tableSort.dir === 'asc' ? '▲' : '▼') : '';
+  });
+}
+
+const STATE_LABEL = {
+  queued: 'Waiting',
+  running: 'Reading pages',
+  done: 'Done',
+  error: 'Failed',
+  skipped: 'Skipped',
+  stopped: 'Stopped',
+  'not-run': 'Not run',
+};
+const stepCards = new Map(); // slug -> card element, updated in place
+const skipErrors = new Map(); // slug -> message, when a Skip or Undo request was refused
+const SKIP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l9 7-9 7z" fill="currentColor"/><path d="M16 5h2.5v14H16z" fill="currentColor"/></svg>';
+const UNDO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+// 75000 -> "1m 15s", 9000 -> "9s"
+function fmtDuration(ms) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m ? `${m}m ${s}s` : `${s}s`;
+}
+
+// Time for one category: live while it runs, final once it is done.
+function timeText(st) {
+  if (st.state === 'running' && st.startedAt) return `Running for ${fmtDuration(Date.now() - st.startedAt)}`;
+  if (st.state === 'done' && st.elapsedMs != null) return `Took ${fmtDuration(st.elapsedMs)}`;
+  return '';
+}
+
+function stepDetail(st) {
+  const n = (x) => x.toLocaleString();
+  if (st.state === 'queued' && st.skipRequested) return 'Will be skipped when its turn comes';
+  if (st.state === 'skipped') return 'Skipped by you. Use “Add back” to run it after the rest of the list.';
+  if (st.slug === 'location') {
+    if (st.state === 'running') return `Switching to ${st.message || 'the pincode'}…`;
+    if (st.state === 'done') return st.message || 'Delivery location set';
+    if (st.state === 'error') return 'Could not switch the delivery location';
+    return 'Waiting to switch the delivery location';
+  }
+  const time = timeText(st);
+  const withTime = (text) => (time ? `${text} · ${time}` : text);
+  if (st.state === 'queued') return 'Waiting to start';
+  if (st.state === 'not-run') return 'Not started because the run was stopped';
+  if (st.state === 'error' || st.state === 'stopped') return 'Could not finish this category';
+  if (st.state === 'running') {
+    return withTime(`Page ${st.page} of ${st.pages} · ${n(st.pulled)} products pulled · ${n(st.discounted)} with a discount`);
+  }
+  return withTime(`${st.pages} pages · ${n(st.pulled)} products pulled · ${n(st.discounted)} with a discount`);
+}
+
+function renderSteps(steps, names) {
+  const box = $('steps');
+  if (!steps || !steps.length) {
+    box.innerHTML = '';
+    stepCards.clear();
+    return;
+  }
+  const wanted = new Set(steps.map((s) => s.slug));
+  for (const [slug, el] of stepCards) {
+    if (!wanted.has(slug)) { el.remove(); stepCards.delete(slug); }
+  }
+  steps.forEach((st, i) => {
+    let card = stepCards.get(st.slug);
+    if (!card) {
+      card = document.createElement('div');
+      card.innerHTML = `
+        <div class="step-num"></div>
+        <div>
+          <div class="step-name"></div>
+          <div class="step-detail"></div>
+          <div class="step-msg"></div>
+          <div class="step-bar"><div></div></div>
+        </div>
+        <div class="step-side">
+          <div class="step-state"></div>
+          <button class="icon-only skip-btn" type="button"></button>
+        </div>`;
+      card.dataset.slug = st.slug;
+      stepCards.set(st.slug, card);
+    }
+    // keep the card order the same as the selection
+    if (box.children[i] !== card) box.insertBefore(card, box.children[i] || null);
+
+    const willSkip = st.state === 'queued' && !!st.skipRequested;
+    card.className = `step-card ${st.state}${willSkip ? ' will-skip' : ''}`;
+    card.children[0].textContent = i + 1;
+    card.children[1].children[0].textContent = names[st.slug] || st.slug;
+    card.children[1].children[1].textContent = stepDetail(st);
+    const skipErr = skipErrors.get(st.slug);
+    card.children[1].children[2].textContent = skipErr || (st.state === 'error' || st.state === 'stopped' ? st.message || '' : '');
+    const pct = st.state === 'done' ? 100 : st.pages ? Math.round(((st.page || 0) / st.pages) * 100) : 0;
+    card.children[1].children[3].firstElementChild.style.width = `${pct}%`;
+    const side = card.children[2];
+    side.children[0].textContent = willSkip ? 'Will skip' : (STATE_LABEL[st.state] || st.state);
+    // Skip is offered only for categories that have not started yet.
+    // Skip while waiting; Undo once skipped while waiting; Add back once the runner has passed over it.
+    const skipBtn = side.children[1];
+    const act = st.slug === 'location' ? ''
+      : st.state === 'queued' ? (st.skipRequested ? 'undo' : 'skip')
+      : st.state === 'skipped' ? 'restore' : '';
+    if (skipBtn.dataset.action !== act) {
+      skipBtn.dataset.action = act;
+      skipBtn.innerHTML = act === 'undo' || act === 'restore' ? UNDO_ICON : SKIP_ICON;
+    }
+    const label = { skip: 'Skip this category', undo: 'Undo skip', restore: 'Add back to the run' }[act] || '';
+    skipBtn.hidden = !act;
+    skipBtn.disabled = false;
+    skipBtn.classList.toggle('pending', act === 'undo' || act === 'restore');
+    skipBtn.title = label;
+    skipBtn.setAttribute('aria-label', label);
+  });
+}
+
+function renderStatus(s) {
+  const wasRunning = lastRunning;
+  lastRunning = s.running;
+  if (s.running && !wasRunning) $('progress').open = true; // a new search opens the progress list
+  const names = { location: 'Delivery location', ...Object.fromEntries(categories.map((c) => [c.slug, c.name])) };
+  renderSteps(s.steps, names);
+  $('stop').disabled = !s.running || s.stopRequested;
+  $('stop').textContent = s.stopRequested && s.running ? 'Stopping…' : 'Stop';
+  $('run').disabled = s.running || selectedSlugs().length === 0;
+  $('selAll').disabled = $('selNone').disabled = s.running;
+  $('list').querySelectorAll('input').forEach((i) => (i.disabled = s.running));
+  $('topRange').disabled = s.running;
+
+  // Clear is available once a search has finished (or been stopped), never while one is running.
+  const hasSomething = !!s.hasResult || (s.steps && s.steps.length > 0);
+  $('clear').disabled = s.running || !hasSomething;
+  $('clearHint').textContent = s.running ? 'Available after the search finishes.' : '';
+
+  const bar = $('bar');
+  const fill = $('barFill');
+  const total = s.total || 0;
+  const current = s.current || 0;
+  const meta = [];
+
+  if (s.running) {
+    if (s.stopRequested) {
+      bar.classList.remove('indeterminate');
+      setBanner('stopping', 'Stopping…', 'Finishing the current request, then saving what is done. This usually takes a few seconds.');
+    } else {
+      const loc = (s.steps || []).find((x) => x.slug === 'location');
+      let step;
+      if (current) step = `Checking category ${current} of ${total}`;
+      else if (loc && loc.state === 'running') step = `Switching delivery location to pincode ${s.pincode}…`;
+      else if (loc) step = `Opening the browser to switch the delivery location to pincode ${s.pincode}`;
+      else step = 'Starting up, opening Edge and reading the category list…';
+      setBanner('running', 'Searching for discounts', step + '. Please keep this page open.');
+    }
+    if (current) {
+      bar.classList.remove('indeterminate');
+      fill.style.width = `${Math.round(((current - 1) / Math.max(total, 1)) * 100)}%`;
+    } else {
+      bar.classList.add('indeterminate');
+      fill.style.width = '';
+    }
+    meta.push(`<span>Started ${timeOf(s.startedAt)}</span>`, `<span>Total time ${fmtDuration(Date.now() - Date.parse(s.startedAt))} so far</span>`, `<span>Top ${s.topN} per category</span>`);
+    $('meta').innerHTML = meta.join('');
+    return;
+  }
+
+  bar.classList.remove('indeterminate');
+  fill.style.width = s.exitCode === 0 && s.hasResult ? '100%' : fill.style.width;
+
+  if (s.exitCode === null) return; // nothing has run yet
+
+  if (s.exitCode === 0) {
+    const n = s.categories ? s.categories.length : 0;
+    setBanner('done', 'Done', `Checked ${plural(n, 'category', 'categories')}. Results are below.`);
+  } else if (s.stopRequested) {
+    setBanner('stopped', 'Stopped', 'The search was stopped. Results for the finished categories are below.');
+  } else {
+    setBanner('error', 'Something went wrong', 'The search ended with an error. Try again, or check the server window for details.');
+  }
+  meta.push(`<span>Finished ${timeOf(s.finishedAt)}</span>`);
+  if (s.startedAt && s.finishedAt) {
+    meta.push(`<span>Total time ${fmtDuration(Date.parse(s.finishedAt) - Date.parse(s.startedAt))}</span>`);
+  }
+  $('meta').innerHTML = meta.join('');
+}
+
+async function poll() {
+  let s;
+  try {
+    s = await (await fetch('/api/status')).json();
+  } catch (e) {
+    setBanner('error', 'Lost connection', 'Cannot reach the local server. Check that bigbasket_server.js is still running.');
+    return;
+  }
+  renderStatus(s);
+  // Reload the results whenever the runner saves a new version (after each category, and at the end).
+  if (s.hasResult && s.resultVersion !== lastResultVersion) {
+    lastResultVersion = s.resultVersion;
+    const r = await fetch('/api/result');
+    if (r.ok) renderResults(await r.json());
+  }
+}
+
+// ---------- actions ----------
+
+// Filters: the table redraws on every change. The controls are rebuilt with each result, so listen on the container.
+// Typing waits 150 ms before filtering, so the table is not redrawn on every key press.
+let searchTimer = null;
+$('results').addEventListener('input', (e) => {
+  if (!e.target.closest('.toolbar')) return;
+  if (e.target.id === 'gSort') {
+    const [key, dir] = e.target.value.split(':');
+    if (key) { tableSort.key = key; tableSort.dir = dir; }
+    renderTable();
+    return;
+  }
+  if (e.target.id === 'fSearch') {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderTable, 150);
+  } else {
+    renderTable();
+  }
+});
+// Close the category list when clicking anywhere outside it.
+document.addEventListener('click', (e) => {
+  const wrap = $('fCatWrap');
+  if (wrap && wrap.open && !wrap.contains(e.target)) wrap.open = false;
+});
+
+$('results').addEventListener('change', (e) => {
+  if (e.target.classList.contains('fCatBox')) {
+    // Keep the list of unticked categories; any category not in it is shown.
+    if (e.target.checked) excludedCats.delete(e.target.value);
+    else excludedCats.add(e.target.value);
+  }
+  if (e.target.closest('.toolbar')) renderTable();
+});
+$('results').addEventListener('click', (e) => {
+  const viewBtn = e.target.closest('[data-view]');
+  if (viewBtn) {
+    view = viewBtn.dataset.view === 'grid' ? 'grid' : 'table';
+    localStorage.setItem('bb-view', view);
+    applyView();
+    renderTable();
+    return;
+  }
+  if (e.target.closest('#moreRows')) {
+    tableLimit += TABLE_PAGE;
+    renderTable();
+    return;
+  }
+  if (e.target.closest('#fReset')) {
+    ['fSearch', 'fAvail', 'fMin'].forEach((id) => { $(id).value = ''; });
+    ['fDisc', 'fTopN'].forEach((id) => { $(id).checked = false; });
+    excludedCats = new Set();
+    document.querySelectorAll('.fCatBox').forEach((b) => { b.checked = true; });
+    renderTable();
+    return;
+  }
+  // Category panel: select all, or clear all.
+// (The panel stays open while you tick boxes; it closes when you click outside it.)
+  const act = e.target.closest('.catpick-tools button');
+  if (act) {
+    const all = act.dataset.act === 'all';
+    excludedCats = all ? new Set() : new Set(allCats);
+    document.querySelectorAll('.fCatBox').forEach((b) => { b.checked = all; });
+    renderTable();
+    return;
+  }
+  // Sort: click a column heading once for ascending or descending order; the first click on a new column sorts it.
+  const th = e.target.closest('#allTable th[data-key]');
+  if (!th) return;
+  const key = th.dataset.key;
+  if (tableSort.key === key) {
+    tableSort.dir = tableSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    tableSort.key = key;
+    tableSort.dir = ['name', 'category', 'avail'].includes(key) ? 'asc' : 'desc';
+  }
+  renderTable();
+});
+
+$('run').addEventListener('click', async () => {
+  const categoriesPicked = selectedSlugs();
+  const top = Number($('topRange').value);
+  if (!categoriesPicked.length) return;
+  $('results').innerHTML = '<div class="placeholder">Searching… results will appear here when each category finishes.</div>';
+  const res = await fetch('/api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ categories: categoriesPicked, top, pincode: $('pincode').value.trim() }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    setBanner('error', 'Could not start', data.error || 'Please try again.');
+    return;
+  }
+  poll();
+});
+
+// Skip, undo a skip, or add a skipped category back. The runner checks the skip list before it starts each category.
+$('steps').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.skip-btn');
+  if (!btn || btn.disabled || !btn.dataset.action) return;
+  const slug = btn.closest('.step-card').dataset.slug;
+  const endpoint = btn.dataset.action === 'skip' ? '/api/skip' : '/api/unskip';
+  btn.disabled = true;
+  skipErrors.delete(slug);
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug }),
+  }).catch(() => null);
+  if (!res) {
+    skipErrors.set(slug, 'Could not reach the server. Check that bigbasket_server.js is running.');
+    btn.disabled = false;
+  } else if (res.status === 404) {
+    skipErrors.set(slug, 'The running server is older than this page. Restart bigbasket_server.js, then try again.');
+    btn.disabled = false;
+  } else if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    skipErrors.set(slug, data.error || 'Could not skip this category.');
+    btn.disabled = false;
+  }
+  await poll(); // redraw now, so the card shows "Will skip" or the reason it could not
+});
+
+$('stop').addEventListener('click', async () => {
+  if (!confirm('Stop the search? Categories already finished will still be saved.')) return;
+  $('stop').disabled = true;
+  const res = await fetch('/api/stop', { method: 'POST' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    setBanner('error', 'Could not stop', data.error || 'Nothing seems to be running.');
+  }
+  poll();
+});
+
+// Custom confirm dialog. Resolves true for the confirm button, false for Cancel, Esc or a click outside.
+function askConfirm({ title, text, okLabel }) {
+  return new Promise((resolve) => {
+    const modal = $('modal');
+    $('modalTitle').textContent = title;
+    $('modalText').textContent = text;
+    $('modalOk').textContent = okLabel;
+    modal.classList.add('open');
+    $('modalCancel').focus();
+
+    const finish = (answer) => {
+      modal.classList.remove('open');
+      document.removeEventListener('keydown', onKey);
+      modal.removeEventListener('click', onBackdrop);
+      $('modalOk').removeEventListener('click', onOk);
+      $('modalCancel').removeEventListener('click', onCancel);
+      resolve(answer);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (e) => { if (e.target === modal) finish(false); };
+    const onKey = (e) => { if (e.key === 'Escape') finish(false); };
+
+    $('modalOk').addEventListener('click', onOk);
+    $('modalCancel').addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey);
+  });
+}
+
+$('clear').addEventListener('click', async () => {
+  const ok = await askConfirm({
+    title: 'Clear all results?',
+    text: 'Saved result files from earlier searches will be deleted. This cannot be undone.',
+    okLabel: 'Delete',
+  });
+  if (!ok) return;
+  $('clear').disabled = true;
+  const res = await fetch('/api/clear', { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 404) {
+    $('clear').disabled = false;
+    setBanner('error', 'Server needs a restart', 'The running server is older than this page, so it does not know about Clear. Stop bigbasket_server.js (Ctrl+C) and start it again, then reload this page.');
+    return;
+  }
+  if (!res.ok) {
+    $('clear').disabled = false;
+    setBanner('error', 'Could not clear', data.error || 'Please try again.');
+    return;
+  }
+  lastResultVersion = null;
+  renderSteps([], {});
+  $('results').innerHTML = '<div class="placeholder">Results cleared. Your results will appear here.</div>';
+  $('meta').innerHTML = '';
+  setBanner('idle', 'Ready when you are', `Cleared ${data.deleted} saved result file${data.deleted === 1 ? '' : 's'}. Pick categories and run again.`);
+});
+
+$('selAll').addEventListener('click', () => { document.querySelectorAll('#list input').forEach((i) => (i.checked = true)); renderChips(); });
+$('selNone').addEventListener('click', () => { document.querySelectorAll('#list input').forEach((i) => (i.checked = false)); renderChips(); });
+$('search').addEventListener('input', renderList);
+$('topRange').addEventListener('input', () => {
+  $('topOut').textContent = `Top ${$('topRange').value}`;
+  renderChips();
+});
+
+applyTheme(document.documentElement.dataset.theme || 'light');
+loadCategories().then(poll);
+setInterval(poll, 1500);
+</script>
+</body>
+</html>

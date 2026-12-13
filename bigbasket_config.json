@@ -1,0 +1,38 @@
+{
+  "_comment": "Settings for bigbasket_top_products.js. Command-line options (--categories, --top) override the values here.",
+
+  "topN": 5,
+
+  "categories": [],
+  "_categories_help": "A list of main category slugs from bigbasket_categories.json (the 16 entries in the Shop by Category dropdown), e.g. [\"fruits-vegetables\", \"eggs-meat-fish\"], or \"all\" for all 16. Each main category's run also covers its subcategories.",
+
+  "delays": {
+    "pageMs": 1500,
+    "pageStaggerMs": 700,
+    "_pageStaggerMs_help": "Minimum gap between page request starts when pages run in parallel. Falls back to pageMs if BigBasket answers 429 or 5xx.",
+    "categoryMs": 8000,
+    "jitterMs": 500
+  },
+
+  "concurrency": {
+    "pages": 2,
+    "_pages_help": "How many pages of one category are read at the same time (1 = one at a time, as before)."
+  },
+
+  "retry": {
+    "maxAttempts": 4,
+    "baseBackoffMs": 5000,
+    "maxBackoffMs": 60000
+  },
+
+  "limits": {
+    "maxPagesPerCategory": null,
+    "_maxPagesPerCategory_help": "null means no limit. Set a number to cap the pages read per category while testing."
+  },
+
+  "output": {
+    "folder": "results"
+  },
+
+  "_status_codes_help": "429 and 5xx are retried with backoff (Retry-After is honored). 403, a non-JSON reply (for example a security gateway page) or repeated failures stop the whole run, so the script does not keep hitting a blocked API."
+}
