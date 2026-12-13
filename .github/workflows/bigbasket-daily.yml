@@ -1,10 +1,10 @@
 name: BigBasket top discounts
 
 on:
- schedule:
-   # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
-   # Scheduled runs need the self-hosted runner to be online at that time.
-   - cron: '30 3 * * *'
+ # schedule:
+ #   # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
+ #   # Scheduled runs need the self-hosted runner to be online at that time.
+ #   - cron: '30 3 * * *'
  workflow_dispatch:
    # Checkboxes: tick the categories to scrape, or tick "all".
    # GitHub's form has no multi-select dropdown, so each category is its own checkbox.
