@@ -226,9 +226,10 @@
   #allTable th.sortable:hover { color: var(--ink); }
   #allTable th .arrow { color: var(--green-text); font-size: 10px; margin-left: 2px; }
   /* percentages: the columns grow and shrink with the window; Product takes whatever is left */
-  #allTable th:nth-child(1) { width: 3%; }
+  /* the # column is a fixed width and never wraps, so numbers like 1234 stay on one line */
+  #allTable th:nth-child(1), #allTable td.rank { width: 60px; white-space: nowrap; }
   #allTable th:nth-child(2) { width: 7%; }
-  #allTable th:nth-child(3) { width: 43%; }
+  #allTable th:nth-child(3) { width: 40%; }
   #allTable th:nth-child(4) { width: 13%; }
   #allTable th:nth-child(5) { width: 11%; }
   #allTable th:nth-child(6) { width: 10%; }

@@ -16,8 +16,9 @@ const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const OUTCOME = process.env.RUN_OUTCOME || 'unknown';
 const RUN_URL = process.env.RUN_URL || '';
 const RESULTS_DIR = path.join(__dirname, '..', 'results');
-const MAX_TEXT = 4000; // Telegram limit is 4096 characters per message
+const MAX_CHUNK = 3800; // Telegram limit is 4096 characters per message; leave room for safety
 const MAX_FILE_BYTES = 45 * 1024 * 1024; // Telegram bot upload limit is 50 MB
+const DELAY_MS = 1100; // Telegram allows about one message per second per chat
 
 if (!TOKEN || !CHAT_ID) {
   console.error('TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing. Add them as repository secrets.');
@@ -25,6 +26,11 @@ if (!TOKEN || !CHAT_ID) {
 }
 
 const api = (method) => `https://api.telegram.org/bot${TOKEN}/${method}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Telegram HTML mode needs these three characters escaped.
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const rupees = (n) => (n == null ? 'n/a' : `₹${Number(n).toLocaleString('en-IN')}`);
 
 function latestResultFile() {
   if (!fs.existsSync(RESULTS_DIR)) return null;
@@ -32,29 +38,54 @@ function latestResultFile() {
   return files.length ? path.join(RESULTS_DIR, files[files.length - 1]) : null;
 }
 
-function buildMessage(data) {
-  const lines = [];
+// Header: run status, time, pincode, log link.
+function buildHeader(data) {
   const ok = OUTCOME === 'success' && data && data.finished && !data.stoppedEarly;
   const icon = ok ? '✅' : data ? '⚠️' : '❌';
   const title = ok ? 'BigBasket run finished' : data ? 'BigBasket run finished with problems' : 'BigBasket run failed';
-  lines.push(`${icon} ${title}`);
+  const lines = [`${icon} <b>${title}</b>`];
   if (data) {
-    lines.push(`Run time: ${data.runAt}`);
-    if (data.location) lines.push(`Pincode: ${data.location.storedPincode || data.location.requestedPincode}`);
-    if (data.stoppedEarly) lines.push(`Stopped early: ${data.stoppedEarly}`);
-    lines.push('');
-    for (const r of data.results || []) {
-      lines.push(`${r.name}: ${r.productsWithDiscount} discounted of ${r.productsListed} listed`);
-      (r.top || []).forEach((p, i) => lines.push(`  ${i + 1}. ${p.name} - ${p.discount}% off`));
-      lines.push('');
-    }
+    lines.push(`Run time: ${esc(data.runAt)}`);
+    if (data.location) lines.push(`Pincode: ${esc(data.location.storedPincode || data.location.requestedPincode)}`);
+    if (data.stoppedEarly) lines.push(`Stopped early: ${esc(data.stoppedEarly)}`);
   } else {
     lines.push('No results file was written. Check the run log.');
   }
-  if (RUN_URL) lines.push(`Log: ${RUN_URL}`);
-  let text = lines.join('\n').trim();
-  if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT - 20) + '\n...(truncated)';
-  return text;
+  if (RUN_URL) lines.push(`Log: ${esc(RUN_URL)}`);
+  return lines.join('\n');
+}
+
+// Each category becomes a list of pieces. A piece is one line or a short group of lines that must stay together.
+function categoryPieces(data) {
+  const pieces = [];
+  for (const r of data.results || []) {
+    pieces.push([`<b>${esc(r.name)}</b>: ${r.productsWithDiscount} discounted of ${r.productsListed} listed`]);
+    (r.top || []).forEach((p, i) => {
+      const price = `${rupees(p.price)}` + (p.mrp != null && p.mrp !== p.price ? ` (MRP ${rupees(p.mrp)})` : '');
+      const name = p.url ? `<a href="${esc(p.url)}">${esc(p.name)}</a>` : esc(p.name);
+      pieces.push([`${i + 1}. ${name}`, `    ${price} · ${p.discount}% off`]);
+    });
+    pieces.push([]); // blank line between categories
+  }
+  return pieces;
+}
+
+// Packs pieces into messages under the Telegram size limit. Never splits a piece across messages.
+function packMessages(header, pieces) {
+  const messages = [];
+  let current = header;
+  for (const piece of pieces) {
+    if (!piece.length) { current += '\n'; continue; }
+    const block = '\n' + piece.join('\n');
+    if (current.length + block.length > MAX_CHUNK) {
+      messages.push(current.trim());
+      current = piece.join('\n');
+    } else {
+      current += block;
+    }
+  }
+  if (current.trim()) messages.push(current.trim());
+  return messages;
 }
 
 async function post(method, body) {
@@ -62,6 +93,15 @@ async function post(method, body) {
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) throw new Error(`Telegram ${method} failed: HTTP ${res.status} ${json.description || ''}`);
   return json;
+}
+
+async function sendText(text) {
+  await post('sendMessage', new URLSearchParams({
+    chat_id: CHAT_ID,
+    text,
+    parse_mode: 'HTML',
+    disable_web_page_preview: 'true',
+  }));
 }
 
 async function main() {
@@ -75,12 +115,12 @@ async function main() {
     }
   }
 
-  await post('sendMessage', new URLSearchParams({
-    chat_id: CHAT_ID,
-    text: buildMessage(data),
-    disable_web_page_preview: 'true',
-  }));
-  console.log('Summary sent to Telegram.');
+  const messages = data ? packMessages(buildHeader(data), categoryPieces(data)) : [buildHeader(null)];
+  for (let i = 0; i < messages.length; i++) {
+    if (i > 0) await sleep(DELAY_MS);
+    await sendText(messages[i]);
+  }
+  console.log(`Summary sent to Telegram in ${messages.length} message(s).`);
 
   if (file && fs.statSync(file).size <= MAX_FILE_BYTES) {
     const form = new FormData();
