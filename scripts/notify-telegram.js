@@ -32,6 +32,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const rupees = (n) => (n == null ? 'n/a' : `₹${Number(n).toLocaleString('en-IN')}`);
 
+// Same wording as the results web page (bigbasket_ui.html → availText).
+function availText(a) {
+  if (!a) return 'Unknown';
+  if (a.notForSale) return 'Not for sale';
+  if (a.button === 'Add') return 'Available';
+  return a.button || a.status || 'Unknown';
+}
+
 function latestResultFile() {
   if (!fs.existsSync(RESULTS_DIR)) return null;
   const files = fs.readdirSync(RESULTS_DIR).filter((f) => f.endsWith('.json')).sort();
@@ -61,9 +69,16 @@ function categoryPieces(data) {
   for (const r of data.results || []) {
     pieces.push([`<b>${esc(r.name)}</b>: ${r.productsWithDiscount} discounted of ${r.productsListed} listed`]);
     (r.top || []).forEach((p, i) => {
-      const price = `${rupees(p.price)}` + (p.mrp != null && p.mrp !== p.price ? ` (MRP ${rupees(p.mrp)})` : '');
-      const name = p.url ? `<a href="${esc(p.url)}">${esc(p.name)}</a>` : esc(p.name);
-      pieces.push([`${i + 1}. ${name}`, `    ${price} · ${p.discount}% off`]);
+      const price = rupees(p.price) + (p.mrp != null && p.mrp !== p.price ? ` (MRP ${rupees(p.mrp)})` : '');
+      const offer = p.discount > 0 ? `${p.discount}% off` : 'No discount';
+      const piece = [
+        `<b>${i + 1}. ${esc(p.name)}</b>`,
+        `   ${price} · ${offer}`,
+        `   Availability: ${esc(availText(p.availability))}`,
+      ];
+      // A plain URL on its own line; Telegram makes it clickable by itself.
+      if (p.url) piece.push(`   ${esc(p.url)}`);
+      pieces.push(piece);
     });
     pieces.push([]); // blank line between categories
   }
