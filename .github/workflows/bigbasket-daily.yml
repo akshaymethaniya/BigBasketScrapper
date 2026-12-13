@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 180
     defaults:
       run:
-        shell: pwsh
+        shell: powershell
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
