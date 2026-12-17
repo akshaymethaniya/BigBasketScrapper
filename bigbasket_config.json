@@ -34,5 +34,17 @@
     "folder": "results"
   },
 
+  "deals": {
+    "_comment": "Used by bigbasket_deals.js. Price history is kept per delivery location in data/. The first run for a location stores prices only.",
+    "priceErrorBelow": 5,
+    "dropPct": 20,
+    "dropWindowDays": 14,
+    "minDropRupees": 10,
+    "newLowPct": 10,
+    "discountJumpPts": 20,
+    "minHistory": 1,
+    "keepDays": 60
+  },
+
   "_status_codes_help": "429 and 5xx are retried with backoff (Retry-After is honored). 403, a non-JSON reply (for example a security gateway page) or repeated failures stop the whole run, so the script does not keep hitting a blocked API."
 }

@@ -42,8 +42,64 @@ function availText(a) {
 
 function latestResultFile() {
   if (!fs.existsSync(RESULTS_DIR)) return null;
-  const files = fs.readdirSync(RESULTS_DIR).filter((f) => f.endsWith('.json')).sort();
-  return files.length ? path.join(RESULTS_DIR, files[files.length - 1]) : null;
+  // Newest scrape across all location folders (results/<location>/top-products-<time>.json).
+  const found = [];
+  for (const d of fs.readdirSync(RESULTS_DIR, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    for (const f of fs.readdirSync(path.join(RESULTS_DIR, d.name))) {
+      if (/^top-products-.*\.json$/.test(f)) found.push(path.join(RESULTS_DIR, d.name, f));
+    }
+  }
+  found.sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
+  return found.length ? found[found.length - 1] : null;
+}
+
+// Loot deals from every location's latest deal check (results/<location>/deals.json), best score first.
+function allLocationDeals() {
+  const deals = [];
+  let locations = 0;
+  if (!fs.existsSync(RESULTS_DIR)) return { deals, locations };
+  for (const d of fs.readdirSync(RESULTS_DIR, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    const file = path.join(RESULTS_DIR, d.name, 'deals.json');
+    if (!fs.existsSync(file)) continue;
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+      console.error(`Could not read ${file}: ${e.message}`);
+      continue;
+    }
+    locations++;
+    const loc = data.location || {};
+    const pincode = loc.storedPincode || loc.requestedPincode || d.name;
+    const place = loc.requestedLocation || null;
+    for (const x of data.deals || []) deals.push({ ...x, pincode, place });
+  }
+  deals.sort((a, b) => (b.score || 0) - (a.score || 0));
+  return { deals, locations };
+}
+
+const MAX_DEALS_IN_MESSAGE = 30;
+
+// Loot deal lines for the message: product, pincode, price, reasons and link.
+function dealPieces() {
+  const { deals, locations } = allLocationDeals();
+  if (!deals.length) return [];
+  const shown = deals.slice(0, MAX_DEALS_IN_MESSAGE);
+  const pieces = [[`🔥 <b>Loot deals</b>: ${deals.length} across ${locations} location${locations === 1 ? '' : 's'}${deals.length > shown.length ? ` (top ${shown.length} shown)` : ''}`]];
+  shown.forEach((d, i) => {
+    const price = rupees(d.price) + (d.mrp != null && d.mrp !== d.price ? ` (MRP ${rupees(d.mrp)})` : '');
+    const piece = [
+      `<b>${i + 1}. ${esc(d.name)}</b>`,
+      `   Pincode ${esc(d.pincode)} · ${price}`,
+      `   ${esc((d.reasons || []).map((r) => r.text).join('; '))}`,
+    ];
+    if (d.url) piece.push(`   ${esc(d.url)}`);
+    pieces.push(piece);
+  });
+  pieces.push([]); // blank line before the category results
+  return pieces;
 }
 
 // Header: run status, time, pincode, log link.
@@ -130,7 +186,10 @@ async function main() {
     }
   }
 
-  const messages = data ? packMessages(buildHeader(data), categoryPieces(data)) : [buildHeader(null)];
+  const deals = dealPieces();
+  const messages = data
+    ? packMessages(buildHeader(data), [...deals, ...categoryPieces(data)])
+    : packMessages(buildHeader(null), deals);
   for (let i = 0; i < messages.length; i++) {
     if (i > 0) await sleep(DELAY_MS);
     await sendText(messages[i]);
@@ -144,6 +203,22 @@ async function main() {
     form.append('document', new Blob([fs.readFileSync(file)], { type: 'application/json' }), path.basename(file));
     await post('sendDocument', form);
     console.log('Results file sent to Telegram.');
+  }
+
+  // Every loot deal (all locations, not just the 30 in the message) as its own JSON file.
+  const all = allLocationDeals();
+  if (all.deals.length) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const name = `loot-deals-${stamp}.json`;
+    const body = JSON.stringify({ generatedAt: new Date().toISOString(), locations: all.locations, count: all.deals.length, deals: all.deals }, null, 2);
+    if (Buffer.byteLength(body) <= MAX_FILE_BYTES) {
+      const form = new FormData();
+      form.append('chat_id', CHAT_ID);
+      form.append('caption', `All loot deals: ${all.deals.length} across ${all.locations} location${all.locations === 1 ? '' : 's'}`);
+      form.append('document', new Blob([body], { type: 'application/json' }), name);
+      await post('sendDocument', form);
+      console.log('Loot deals file sent to Telegram.');
+    }
   }
 }
 

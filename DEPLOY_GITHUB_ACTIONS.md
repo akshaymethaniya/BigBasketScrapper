@@ -49,7 +49,7 @@ skip.list
 2. In a browser, open this URL, replacing `<TOKEN>` with your bot token:
 
    ```
-      https://api.telegram.org/bot<TOKEN>/getUpdates
+   https://api.telegram.org/bot<TOKEN>/getUpdates
    ```
 
 3. In the JSON response, find `"chat":{"id": ...}`. That number is your **chat ID**.

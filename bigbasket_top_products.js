@@ -85,16 +85,19 @@ function loadJson(p, hint) {
 }
 
 function parseArgs(argv) {
-  const args = { refresh: false, categories: null, top: null, pincode: null };
+  const args = { refresh: false, categories: null, top: null, pincode: null, location: null };
   for (const a of argv) {
     if (a === '--refresh') args.refresh = true;
     else if (a.startsWith('--categories=')) args.categories = a.slice('--categories='.length).split(',').map((s) => s.trim()).filter(Boolean);
     else if (a.startsWith('--top=')) args.top = parseInt(a.slice('--top='.length), 10);
     else if (a.startsWith('--pincode=')) args.pincode = a.slice('--pincode='.length).trim();
+    else if (a.startsWith('--location=')) args.location = a.slice('--location='.length).trim();
     else throw new Error(`Unknown option: ${a}`);
   }
   if (args.top !== null && (!Number.isInteger(args.top) || args.top < 1)) throw new Error('--top must be a whole number of 1 or more');
   if (args.pincode !== null && !/^\d{6}$/.test(args.pincode)) throw new Error('--pincode must be a 6-digit Indian pincode');
+  if (args.location !== null && (!args.location || args.location.length > 120)) throw new Error('--location must be a place name of 1 to 120 characters');
+  if (args.location && args.pincode) throw new Error('Use either --location or --pincode, not both');
   return args;
 }
 
@@ -183,6 +186,7 @@ async function apiGet(page, url, cfg, label) {
       await sleep(wait);
       continue;
     }
+    if (r.status === 204) throw new PageSkip(`${label}: BigBasket returned no listing (HTTP 204 No Content); the category may be empty right now`);
     // Any other error code (for example 404) will not change on a retry.
     throw new PageSkip(`${label}: HTTP ${r.status}, not retried`);
   }
@@ -326,11 +330,16 @@ async function topForCategory(page, cat, cfg, topN) {
 
 // ---------- location ----------
 
-// Switches BigBasket's delivery location to a pincode the way a visitor does: open the location
-// picker in the header, search the pincode, pick the matching suggestion.
-// Returns the pincode BigBasket actually stored, which can differ from the one typed.
-async function setLocation(page, pincode) {
-  log(`Setting location to pincode ${pincode}`);
+// Normalises "Kothrud ,  Pune" to "Kothrud, Pune" so the picker's text can be compared with a saved description.
+const normLocation = (s) => String(s).replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
+
+// Switches BigBasket's delivery location the way a visitor does: open the location picker in the header,
+// search, pick the matching suggestion. target is { description } (a place name from the UI search) or { pincode }.
+// Returns the pincode BigBasket actually stored ('' when BigBasket only stores coordinates for a place name).
+async function setLocation(page, target) {
+  const byName = !!target.description;
+  const typed = byName ? target.description.split(',')[0].trim() : target.pincode;
+  log(`Setting location to ${byName ? target.description : `pincode ${target.pincode}`}`);
   // The header is rendered by JavaScript after the page loads, so wait for it and retry the search for a while.
   await page.waitForSelector('header', { timeout: 15000 }).catch(() => {});
   const findAndOpen = () => page.evaluate(() => {
@@ -359,25 +368,77 @@ async function setLocation(page, pincode) {
 
   const search = page.locator('input[placeholder="Search for area or street name"]:visible').first();
   await search.waitFor({ timeout: 8000 }).catch(() => { throw new Error('The location picker did not open'); });
-  await search.fill(pincode);
-  await sleep(2500);
 
-  const picked = await page.evaluate((pin) => {
+  // A place name is searched in full first (the same text the location search uses), then by its first part.
+  // BigBasket returns different suggestions for the two, so the full text is tried first.
+  // A pincode is searched as typed. A suggestion is picked only when its text matches exactly.
+  const queries = byName ? [target.description, typed] : [typed];
+  const pickFrom = (desc, pin) => page.evaluate(({ pin, desc }) => {
+    const norm = (s) => String(s).replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
     const box = [...document.querySelectorAll('input[placeholder="Search for area or street name"]')].find((i) => i.offsetParent);
-    if (!box) return false;
+    if (!box) return { picked: false, seen: [] };
     let el = box;
     for (let i = 0; i < 6 && el.parentElement; i++) el = el.parentElement;
-    const li = [...el.querySelectorAll('li')].find((l) => l.offsetParent && (l.innerText || '').trim().startsWith(pin + ','));
-    if (!li) return false;
-    li.click();
-    return true;
-  }, pincode);
-  if (!picked) throw new Error(`BigBasket has no location suggestion for pincode ${pincode}`);
+    const items = [...el.querySelectorAll('li')].filter((l) => l.offsetParent);
+    if (!desc) {
+      const byPin = items.find((l) => (l.innerText || '').trim().startsWith(pin + ','));
+      if (byPin) { byPin.click(); return { picked: true, seen: [] }; }
+      return { picked: false, seen: items.slice(0, 5).map((l) => norm(l.innerText || '')) };
+    }
+    // 1) exact text match.
+    let li = items.find((l) => norm(l.innerText || '') === desc);
+    // 2) same words in another order (BigBasket reorders parts, e.g. "Sector 2, R K Puram" vs "R K Puram Sector 2"):
+    //    the same pincode when the saved text has one, and the best word overlap of at least 60%.
+    if (!li) {
+      const words = (s) => new Set(String(s).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1));
+      const want = words(desc);
+      const wantPin = (desc.match(/\b\d{6}\b/) || [])[0];
+      let best = 0;
+      for (const cand of items) {
+        const text = norm(cand.innerText || '');
+        if (wantPin && !text.includes(wantPin)) continue;
+        const got = words(text);
+        const inter = [...want].filter((w) => got.has(w)).length;
+        const score = inter / new Set([...want, ...got]).size;
+        if (score >= 0.6 && score > best) { best = score; li = cand; }
+      }
+    }
+    if (li) { li.click(); return { picked: true, seen: [] }; }
+    return { picked: false, seen: items.slice(0, 5).map((l) => norm(l.innerText || '')) };
+  }, { pin, desc });
+
+  let picked = false;
+  const seenAll = [];
+  for (const q of queries) {
+    await search.fill(q);
+    await sleep(2500);
+    const r = await pickFrom(byName ? normLocation(target.description) : null, target.pincode || null);
+    if (r.picked) { picked = true; break; }
+    seenAll.push(...r.seen);
+    log(`No exact suggestion for "${q}"`);
+  }
+  if (!picked) {
+    const hint = seenAll.length ? ` BigBasket suggested: ${[...new Set(seenAll)].join(' | ')}` : ' BigBasket returned no suggestions.';
+    throw new Error(byName
+      ? `BigBasket has no location suggestion matching "${target.description}".${hint}`
+      : `BigBasket has no location suggestion for pincode ${target.pincode}.${hint}`);
+  }
 
   await sleep(3000);
-  const stored = (await page.context().cookies()).find((c) => c.name === '_bb_pin_code')?.value || '';
-  if (!stored) throw new Error(`The location for pincode ${pincode} was not saved`);
-  log(`Location saved. BigBasket stored pincode ${stored}`);
+  const cookies = await page.context().cookies();
+  const cookieValue = (name) => cookies.find((c) => c.name === name)?.value || '';
+  let stored = cookieValue('_bb_pin_code');
+  if (!stored) {
+    // Some saves set only the address cookie, and the pincode is inside it.
+    let address = cookieValue('_bb_addressinfo');
+    try { address = decodeURIComponent(address); } catch { /* keep the raw value */ }
+    const m = address.match(/\b(\d{6})\b/);
+    if (m) stored = m[1];
+  }
+  const latLong = cookieValue('_bb_lat_long');
+  // Results are kept per pincode, so a save without a pincode is treated as a failed attempt and retried.
+  if (!stored) throw new Error(`BigBasket did not report a pincode for ${byName ? target.description : `pincode ${target.pincode}`}`);
+  log(`Location saved. BigBasket stored pincode ${stored}.${latLong ? ' Coordinates saved.' : ''}`);
   return stored;
 }
 
@@ -403,13 +464,15 @@ async function main() {
     await page.goto(HOME_PAGE, { waitUntil: 'domcontentloaded' });
     await sleep(2500);
 
-    if (args.pincode) {
-      emit({ slug: 'location', state: 'running', message: `pincode ${args.pincode}` });
+    const target = args.location ? { description: args.location } : args.pincode ? { pincode: args.pincode } : null;
+    const targetLabel = args.location || (args.pincode ? `pincode ${args.pincode}` : '');
+    if (target) {
+      emit({ slug: 'location', state: 'running', message: targetLabel });
       try {
         // The header sometimes renders late or differently on a given load, so reload and retry a few times.
         for (let attempt = 1; ; attempt++) {
           try {
-            storedPincode = await setLocation(page, args.pincode);
+            storedPincode = await setLocation(page, target);
             break;
           } catch (e) {
             if (attempt >= 3) throw e;
@@ -422,7 +485,7 @@ async function main() {
         emit({ slug: 'location', state: 'error', message: e.message });
         throw e;
       }
-      emit({ slug: 'location', state: 'done', message: `Delivery pincode is now ${storedPincode}` });
+      emit({ slug: 'location', state: 'done', message: args.location ? `Delivery location is now ${args.location}` : `Delivery pincode is now ${storedPincode}` });
       await page.goto(HOME_PAGE, { waitUntil: 'domcontentloaded' });
       await sleep(2500);
     }
@@ -445,9 +508,13 @@ async function main() {
     let consecutiveFailures = 0;
     const MAX_FAILURES_IN_A_ROW = 3; // after this many failed categories in a row, stop so the API is not hit while it is blocking us
 
-    fs.mkdirSync(path.join(DIR, cfg.output.folder), { recursive: true });
+    // One folder per delivery location: results/<pincode>/top-products-<time>.json
+    // One folder per place name (one pincode can have several addresses).
+    const placeName = args.location || (args.pincode ? `pincode ${args.pincode}` : 'no-location');
+    const locFolder = path.join(DIR, cfg.output.folder, folderName(placeName));
+    fs.mkdirSync(locFolder, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const outPath = path.join(DIR, cfg.output.folder, `top-products-${stamp}.json`);
+    const outPath = path.join(locFolder, `top-products-${stamp}.json`);
     const runAt = new Date().toISOString();
     // Saves the file after every category, so the web page can show results while the run continues.
     const save = (finished) => {
@@ -455,7 +522,7 @@ async function main() {
         runAt,
         topN: cfg.topN,
         finished,
-        location: args.pincode ? { requestedPincode: args.pincode, storedPincode } : null,
+        location: args.location ? { requestedLocation: args.location, storedPincode } : args.pincode ? { requestedPincode: args.pincode, storedPincode } : null,
         stoppedEarly: stopped,
         results,
         errors,
@@ -520,6 +587,7 @@ async function main() {
     }
 
     save(true);
+    pruneLocationFolder(locFolder, 2);
 
     console.log('\n================ RESULTS ================');
     for (const r of results) {
@@ -534,6 +602,19 @@ async function main() {
     if (stopped) console.log(`\nRun stopped early: ${stopped}`);
   } finally {
     if (browser) await browser.close();
+  }
+}
+
+// Folder name for a location: its place name with spaces and punctuation replaced by '_'.
+function folderName(s) {
+  return String(s).replace(/[^0-9A-Za-z]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'no-location';
+}
+// Keeps only the newest `keep` scrape files in one location folder. File names start with the run time, so sorting works.
+function pruneLocationFolder(dir, keep) {
+  const files = fs.readdirSync(dir).filter((x) => /^top-products-.*\.json$/.test(x)).sort();
+  for (const f of files.slice(0, Math.max(0, files.length - keep))) {
+    fs.unlinkSync(path.join(dir, f));
+    console.log(`Removed old result: ${f}`);
   }
 }
 

@@ -54,6 +54,39 @@
   .loc-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); line-height: 1.2; }
   .loc input { border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 0; width: 100%; min-width: 0; }
   .loc input::placeholder { color: var(--muted); font-weight: 400; }
+  .loc-wrap { position: relative; }
+  .addr-open { flex: none; padding: 8px 14px; border: 1px solid var(--btn-border); border-radius: 999px; background: var(--input); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .addr-open:hover { border-color: var(--btn-hover); }
+  .addr-modal { max-width: 460px; }
+  .addr-list { list-style: none; margin: 0 0 14px; padding: 0; max-height: 280px; overflow: auto; }
+  .addr-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .addr-item:last-child { border-bottom: 0; }
+  .addr-text { display: flex; flex-direction: column; min-width: 0; }
+  .addr-text strong { font-size: 14px; }
+  .addr-text span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .addr-btns { display: flex; gap: 6px; flex: none; }
+  .addr-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+  .addr-save { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .addr-save input#addrName { flex: 0 0 110px; }
+  .addr-save input#addrText { flex: 1 1 180px; }
+  .addr-save input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--btn-border); border-radius: 8px; font: inherit; background: var(--input); color: var(--ink); }
+  .addr-save button:disabled { opacity: .5; cursor: default; }
+  .loc-go { flex: none; padding: 5px 12px; border: 1px solid var(--green); border-radius: 999px; background: var(--green); color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .loc-go:disabled { opacity: .5; cursor: default; }
+  .loc { font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+  .loc-display { font-size: 14px; font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .loc-modal { max-width: 460px; }
+  .loc-search { display: flex; gap: 8px; margin-bottom: 10px; }
+  .loc-search input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--btn-border); border-radius: 8px; font: inherit; font-size: 14px; background: var(--input); color: var(--ink); }
+  .loc-search input:disabled, .loc-search button:disabled { opacity: .6; cursor: progress; }
+  .loc-list { list-style: none; margin: 0 0 14px; padding: 0; max-height: 320px; overflow: auto; }
+  .loc-list li { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .loc-list li:hover { background: var(--pill-bg); }
+  .loc-list li strong { font-size: 14px; }
+  .loc-list li span { font-size: 12px; color: var(--muted); }
+  .loc-list li.loc-msg { cursor: default; color: var(--muted); font-size: 13px; }
+  .loc-tag { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--green-text); }
+  .loc-list li.loc-msg:hover { background: none; }
   .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; flex: none; }
   .icon-btn svg { width: 20px; height: 20px; }
   .wrap { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px; padding: 20px 28px 40px; align-items: start; }
@@ -135,6 +168,7 @@
   .bar { height: 5px; background: var(--bar); border-radius: 999px; overflow: hidden; margin-top: 8px; }
   .bar > div { height: 100%; width: 0; background: var(--green); transition: width .4s ease; }
   .bar.indeterminate > div { width: 35%; animation: slide 1.2s ease-in-out infinite; }
+  .loc-list.busy { opacity: .45; pointer-events: none; }
   @keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
   .meta { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-top: 8px; }
 
@@ -209,9 +243,13 @@
   .placeholder { color: var(--muted); text-align: center; padding: 40px 10px; }
 
   /* one results table: heading, filters, sortable columns */
-  .res-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 10px; }
+  .res-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 10px; }
   .res-head h2 { margin: 0; font-size: 17px; }
   .res-sub { color: var(--muted); font-size: 13px; }
+  .card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; }
+  #viewSeg { margin: 0 0 0 auto; }
+  .scrape-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--pill-bg); color: var(--pill-text); white-space: nowrap; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
   .toolbar input[type=search], .toolbar select, .toolbar input[type=number] { font: inherit; font-size: 13px; padding: 7px 9px; border: 1px solid var(--btn-border); border-radius: 8px; background: var(--input); color: var(--ink); }
   .toolbar .tb-search { flex: 1 1 200px; min-width: 180px; }
@@ -283,6 +321,55 @@
   .modal .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
   @media (max-width: 880px) { .wrap { grid-template-columns: 1fr; } }
+  .deals { display: grid; gap: 10px; margin-top: 10px; }
+  .deal { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .deal a { font-weight: 600; color: inherit; }
+  .deal-price { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .deal-why { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+  .why-price-error { color: #b45309; }
+  .tag-price-error { display: inline-block; margin-bottom: 4px; padding: 2px 8px; border-radius: 6px; background: #b45309; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .why-price-drop, .why-new-low { color: #15803d; }
+  .why-discount-jump { color: #1d4ed8; }
+  /* loot deals table: same look as the product table (#allTable) */
+  #dealTable { table-layout: fixed; width: 100%; min-width: 100%; }
+  #dealTable th.sortable { cursor: pointer; user-select: none; }
+  #dealTable th.sortable:hover { color: var(--ink); }
+  #dealTable th .arrow { color: var(--green-text); font-size: 10px; margin-left: 2px; }
+  #dealTable th:nth-child(1) { width: 34%; }
+  #dealTable th:nth-child(2) { width: 7%; }
+  #dealTable th:nth-child(3) { width: 16%; }
+  #dealTable th:nth-child(4) { width: 10%; }
+  #dealTable th:nth-child(5) { width: 8%; }
+  #dealTable th:nth-child(6) { width: 16%; }
+  #dealTable th:nth-child(7) { width: 9%; }
+  #dealTable th:nth-child(6), #dealTable td.ddrop { text-align: center; white-space: nowrap; }
+  .ddrop-down { color: var(--green-text); font-weight: 600; }
+  .ddrop-up { color: var(--bad-text); font-weight: 600; }
+  #dealTable td { overflow-wrap: anywhere; }
+  .dtable a { font-weight: 600; color: inherit; }
+  .dtable .name { display: flex; gap: 10px; align-items: flex-start; min-width: 260px; }
+  .dtable .dtext { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .dtable .dtext a { overflow-wrap: anywhere; line-height: 1.35; }
+  .dtable .dcat { color: var(--muted); font-size: 12px; font-weight: 400; }
+  .dtable .dwhy { min-width: 280px; line-height: 1.3; font-size: 13px; padding-top: 6px; padding-bottom: 6px; }
+  .dtable .dwhy-list { display: flex; flex-direction: column; gap: 2px; }
+  .dtable .dwhy-list > div { margin: 0; padding: 0; }
+  .dtable .dpin { white-space: nowrap; }
+  .dtable .dhist { display: flex; flex-direction: column; gap: 2px; font-size: 13px; white-space: nowrap; }
+  .dtable .dhist-was { color: var(--muted); }
+  .dtable .dhist-now { color: #15803d; font-weight: 600; }
+  .dtable .dtitle { font-weight: 600; min-width: 240px; overflow-wrap: anywhere; }
+  .dtable .dtitle-row { display: flex; gap: 10px; align-items: center; }
+  .dtable .dtitle-row a { min-width: 0; }
+  .dtable .dprice-now { font-weight: 600; white-space: nowrap; }
+  .dtable .dmrp { color: var(--muted); text-decoration: line-through; white-space: nowrap; font-size: 12px; }
+  .dthumb { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--line); flex: none; }
+  .dtable .dnum { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .dtable .dmrp { color: var(--muted); text-decoration: line-through; }
+  .dtable .pdisc { color: #15803d; font-weight: 600; }
+  .dtable .none { color: var(--muted); }
+  .dtable .pavail { white-space: nowrap; color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) { .dtable .dwhy, .dtable .pavail { display: none; } }
 </style>
 </head>
 <body>
@@ -292,14 +379,17 @@
     <p>Find the biggest discounts in the categories you pick. Results open in a browser window while they load.</p>
   </div>
   <div class="header-right">
-    <label class="loc" title="Optional: search from this delivery pincode">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>
-      <span class="loc-text">
-        <span class="loc-label">Deliver to</span>
-        <input type="text" id="pincode" inputmode="numeric" maxlength="6" value="411033" placeholder="Pincode (optional)" aria-label="Pincode">
-      </span>
-    </label>
+    <div class="loc-wrap">
+      <button type="button" class="loc" id="locOpen" aria-haspopup="dialog" aria-expanded="false" title="Choose delivery location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>
+        <span class="loc-text">
+          <span class="loc-label">Deliver to</span>
+          <span class="loc-display" id="locDisplay">Choose a location</span>
+        </span>
+      </button>
+    </div>
     <button class="theme-toggle icon-btn" id="theme" type="button" aria-label="Switch theme" title="Switch theme"></button>
+    <button type="button" class="addr-open" id="addrOpen" title="Saved addresses">Saved addresses</button>
   </div>
 </header>
 
@@ -336,7 +426,7 @@
     <p class="hint" id="runHint" style="margin-top:10px"></p>
   </div>
 
-  <!-- Right: progress and results -->
+  <!-- Right: progress, then loot deals -->
   <div>
     <section class="card">
       <div class="banner" id="banner">
@@ -355,12 +445,54 @@
         <button class="small" id="clear" type="button" disabled>Clear results</button>
         <span class="hint" id="clearHint" style="margin:0"></span>
       </div>
+    </section>
 
+    <!-- Results: the live run, or the latest saved results for the chosen location -->
+    <section class="card" style="margin-top:12px">
+      <div class="card-head"><h2>Products</h2><span class="scrape-tag" id="scrapeTag" hidden></span><div class="seg" id="viewSeg" role="group" aria-label="View" hidden></div></div>
       <div class="results" id="results"><div class="placeholder">Your results will appear here.</div></div>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <h2>Loot deals</h2>
+      <p class="hint">Price errors, sudden drops and new lows, compared with earlier runs for the same location.</p>
+      <div id="deals"><div class="placeholder">Loading deals…</div></div>
     </section>
   </div>
 </div>
 
+
+<div class="modal-backdrop" id="locModal" role="dialog" aria-modal="true" aria-labelledby="locTitle">
+  <div class="modal loc-modal">
+    <h3 id="locTitle">Choose delivery location</h3>
+    <p>Type an area and click Search. Pick a place from the list, or close this window.</p>
+    <div class="loc-search">
+      <input type="text" id="locSearch" autocomplete="off" placeholder="Type an area, then click Search" aria-label="Search delivery location" aria-autocomplete="list" aria-controls="locList">
+      <button type="button" class="loc-go" id="locGo">Search</button>
+    </div>
+    <div class="bar indeterminate" id="locBar" hidden><div></div></div>
+    <p class="hint" id="locStatus" hidden>Opening BigBasket to look up places. This usually takes 15–30 seconds.</p>
+    <ul class="loc-list" id="locList" role="listbox"></ul>
+    <div class="modal-actions">
+      <button type="button" id="locClose">Close</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="addrModal" role="dialog" aria-modal="true" aria-labelledby="addrTitle">
+  <div class="modal addr-modal">
+    <h3 id="addrTitle">Saved addresses</h3>
+    <p>Kept in this browser only. Clicking Use puts the address in the search box, then click Search to pick it.</p>
+    <ul class="addr-list" id="addrList"></ul>
+    <div class="addr-save">
+      <input type="text" id="addrName" maxlength="40" placeholder="Name, e.g. Home" aria-label="Name for this address">
+      <input type="text" id="addrText" maxlength="160" placeholder="Area or address" aria-label="Address to save">
+      <button type="button" id="addrSave" disabled>Save</button>
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="addrClose">Close</button>
+    </div>
+  </div>
+</div>
 <div class="modal-backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal">
     <h3 id="modalTitle"></h3>
@@ -377,6 +509,8 @@ const $ = (id) => document.getElementById(id);
 let categories = [];
 let lastResultVersion = null;
 let lastRunning = false;
+// True from the moment Find is clicked until the server has accepted the run (or refused it).
+let starting = false;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -424,7 +558,7 @@ function renderChips() {
   $('runHint').textContent = picked.length
     ? `Will check ${plural(picked.length, 'category', 'categories')}, top ${$('topRange').value} in each.`
     : 'Select at least one category to continue.';
-  $('run').disabled = picked.length === 0 || lastRunning;
+  $('run').disabled = picked.length === 0 || lastRunning || starting;
 }
 
 function renderList() {
@@ -550,15 +684,15 @@ function renderResults(data) {
     html += '<div class="none">No category finished, so there is nothing to show yet.</div>';
   } else {
     const cats = allCats;
-    html += `<div class="res-head">
-        <h2>All products, highest discount first</h2>
-        <span class="res-sub">${plural(data.results.length, 'category', 'categories')} · top ${esc(data.topN)} per category</span>
-        <div class="seg" role="group" aria-label="View">
-          <button type="button" data-view="table" aria-pressed="${view === 'table'}">Table</button>
-          <button type="button" data-view="grid" aria-pressed="${view === 'grid'}">Grid</button>
-        </div>
-      </div>
-      <div class="toolbar">
+    const scraped = data.runAt ? new Date(data.runAt).toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const tag = $('scrapeTag');
+    tag.textContent = scraped;
+    tag.hidden = !scraped;
+    tag.title = 'When BigBasket was scraped';
+    const seg = $('viewSeg');
+    seg.hidden = false;
+    seg.innerHTML = `<button type="button" data-view="table" aria-pressed="${view === 'table'}">Table</button><button type="button" data-view="grid" aria-pressed="${view === 'grid'}">Grid</button>`;
+    html += `<div class="toolbar">
         <input type="search" id="fSearch" class="tb-search" placeholder="Search products…" aria-label="Search products">
         <details class="catpick" id="fCatWrap">
           <summary class="catpick-btn">Categories <span class="catpick-count" id="fCatCount"></span></summary>
@@ -853,7 +987,7 @@ function renderStatus(s) {
   renderSteps(s.steps, names);
   $('stop').disabled = !s.running || s.stopRequested;
   $('stop').textContent = s.stopRequested && s.running ? 'Stopping…' : 'Stop';
-  $('run').disabled = s.running || selectedSlugs().length === 0;
+  $('run').disabled = s.running || starting || selectedSlugs().length === 0;
   $('selAll').disabled = $('selNone').disabled = s.running;
   $('list').querySelectorAll('input').forEach((i) => (i.disabled = s.running));
   $('topRange').disabled = s.running;
@@ -877,8 +1011,8 @@ function renderStatus(s) {
       const loc = (s.steps || []).find((x) => x.slug === 'location');
       let step;
       if (current) step = `Checking category ${current} of ${total}`;
-      else if (loc && loc.state === 'running') step = `Switching delivery location to pincode ${s.pincode}…`;
-      else if (loc) step = `Opening the browser to switch the delivery location to pincode ${s.pincode}`;
+      else if (loc && loc.state === 'running') step = `Switching delivery location to ${s.location || s.pincode}…`;
+      else if (loc) step = `Opening the browser to switch the delivery location to ${s.location || s.pincode}`;
       else step = 'Starting up, opening Edge and reading the category list…';
       setBanner('running', 'Searching for discounts', step + '. Please keep this page open.');
     }
@@ -923,11 +1057,17 @@ async function poll() {
     return;
   }
   renderStatus(s);
+  // A finished deal check (it runs after every search) means the loot deals list is out of date.
+  if (s.dealsVersion !== undefined && s.dealsVersion !== lastDealsVersion) {
+    lastDealsVersion = s.dealsVersion;
+    loadDeals();
+  }
   // Reload the results whenever the runner saves a new version (after each category, and at the end).
   if (s.hasResult && s.resultVersion !== lastResultVersion) {
     lastResultVersion = s.resultVersion;
     const r = await fetch('/api/result');
     if (r.ok) renderResults(await r.json());
+    loadProducts(); // a finished or updated scrape changes the product list
   }
 }
 
@@ -965,15 +1105,16 @@ $('results').addEventListener('change', (e) => {
   }
   if (e.target.closest('.toolbar')) renderTable();
 });
-$('results').addEventListener('click', (e) => {
+$('viewSeg').addEventListener('click', (e) => {
   const viewBtn = e.target.closest('[data-view]');
-  if (viewBtn) {
-    view = viewBtn.dataset.view === 'grid' ? 'grid' : 'table';
-    localStorage.setItem('bb-view', view);
-    applyView();
-    renderTable();
-    return;
-  }
+  if (!viewBtn) return;
+  view = viewBtn.dataset.view === 'grid' ? 'grid' : 'table';
+  localStorage.setItem('bb-view', view);
+  applyView();
+  renderTable();
+});
+
+$('results').addEventListener('click', (e) => {
   if (e.target.closest('#moreRows')) {
     tableLimit += TABLE_PAGE;
     renderTable();
@@ -1010,22 +1151,259 @@ $('results').addEventListener('click', (e) => {
   renderTable();
 });
 
+// ---------- delivery location search ----------
+
+// The user picks a suggestion from the list. Typing a 6-digit pincode without picking still works.
+let chosenLoc = null;
+let locItems = [];
+let locSeq = 0;
+const locInput = $('locSearch');
+const locList = $('locList');
+
+const locModal = $('locModal');
+const locOpen = $('locOpen');
+const locDisplay = $('locDisplay');
+const locGo = $('locGo');
+
+// The dialog closes only by its Close button, or after a place is picked. Clicks outside it and
+// focus changes do not close it.
+function hideLocList() {
+  locModal.classList.remove('open');
+  locOpen.setAttribute('aria-expanded', 'false');
+}
+
+function openLocPanel() {
+  locModal.classList.add('open');
+  locOpen.setAttribute('aria-expanded', 'true');
+  if (!locInput.value.trim()) {
+    const saved = savedMatches('');
+    renderLocList(saved, [], saved.length ? null : 'Type an area, then click Search');
+  }
+  locInput.focus();
+}
+
+locOpen.addEventListener('click', openLocPanel);
+$('locClose').addEventListener('click', hideLocList);
+
+// Saved addresses whose name or address contains the text (all of them when the text is empty).
+function savedMatches(q) {
+  const needle = q.toLowerCase();
+  return loadAddresses()
+    .filter((a) => !needle || a.name.toLowerCase().includes(needle) || a.description.toLowerCase().includes(needle))
+    .map((a) => ({ description: a.description, mainText: a.name, secondaryText: a.description, saved: true }));
+}
+
+// Saved addresses are listed first, then BigBasket's suggestions (without repeats).
+function renderLocList(saved, bb, note) {
+  const seen = new Set(saved.map((s) => s.description));
+  locItems = [...saved, ...bb.filter((s) => !seen.has(s.description))];
+  const rows = locItems.map((s, i) => `<li role="option" data-i="${i}">${s.saved ? '<em class="loc-tag">Saved</em>' : ''}<strong>${esc(s.mainText)}</strong><span>${esc(s.secondaryText)}</span></li>`);
+  if (note) rows.push(`<li class="loc-msg">${esc(note)}</li>`);
+  locList.innerHTML = rows.length ? rows.join('') : '<li class="loc-msg">No matching places</li>';
+}
+
+// While a search runs, the text box and Search button are locked, so the user waits for the result.
+function setLocBusy(busy) {
+  locInput.disabled = busy;
+  locGo.disabled = busy;
+  locGo.textContent = busy ? 'Searching…' : 'Search';
+  $('locBar').hidden = !busy;
+  $('locStatus').hidden = !busy;
+  locList.classList.toggle('busy', busy); // blocks clicks on the list until the search answers
+}
+
+async function searchLocations(q) {
+  const seq = ++locSeq;
+  const saved = savedMatches(q);
+  renderLocList(saved, [], 'Searching BigBasket…');
+  setLocBusy(true);
+  try {
+    const res = await fetch(`/api/locations?q=${encodeURIComponent(q)}`);
+    const data = await res.json().catch(() => ({}));
+    if (seq !== locSeq) return; // a newer search has started
+    if (!res.ok) {
+      renderLocList(saved, [], data.error || 'Search failed. Try again.');
+      return;
+    }
+    renderLocList(saved, data.suggestions || [], null);
+  } catch (e) {
+    if (seq === locSeq) renderLocList(saved, [], 'Could not reach the local server. Check that it is running.');
+  } finally {
+    if (seq === locSeq) setLocBusy(false);
+  }
+}
+
+
+// Typing does not search. The search runs only when the user clicks Search or presses Enter.
+locInput.addEventListener('input', () => {
+  chosenLoc = null;
+  if (!locInput.value.trim()) renderLocList(savedMatches(''), [], null);
+});
+
+
+function runLocationSearch() {
+  const q = locInput.value.trim();
+  if (q.length < 2 || /^\d{6}$/.test(q)) return;
+  searchLocations(q);
+}
+
+$('locGo').addEventListener('click', (e) => {
+  e.preventDefault(); // inside a label: keep the click from moving focus
+  runLocationSearch();
+});
+
+locInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    runLocationSearch();
+  }
+});
+
+locList.addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (!li) return;
+  chosenLoc = locItems[Number(li.dataset.i)];
+  locInput.value = chosenLoc.description;
+  locDisplay.textContent = chosenLoc.description;
+  // Remember the place across reloads and server restarts, and show its last pulled lists.
+  localStorage.setItem('bb.lastLocation', chosenLoc.description);
+  loadProducts();
+  loadDeals();
+  hideLocList();
+});
+
+
+// ---------- saved addresses (kept in this browser only, in localStorage) ----------
+
+const ADDR_KEY = 'bb.savedAddresses';
+const addrModal = $('addrModal');
+const addrList = $('addrList');
+
+function loadAddresses() {
+  try {
+    const list = JSON.parse(localStorage.getItem(ADDR_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeAddresses(list) {
+  localStorage.setItem(ADDR_KEY, JSON.stringify(list));
+}
+
+function renderAddresses() {
+  const list = loadAddresses();
+  addrList.innerHTML = list.length
+    ? list.map((a, i) => `<li class="addr-item"><div class="addr-text"><strong>${esc(a.name)}</strong><span>${esc(a.description)}</span></div><div class="addr-btns"><button type="button" class="small" data-act="use" data-i="${i}">Use</button><button type="button" class="small" data-act="del" data-i="${i}">Delete</button></div></li>`).join('')
+    : '<li class="addr-empty">No saved addresses yet.</li>';
+  $('addrSave').disabled = $('addrText').value.trim().length < 2;
+}
+
+function openAddresses() {
+  renderAddresses();
+  // Pre-fill with the place the user has already picked, if any. They can type any address instead.
+  if (chosenLoc && !$('addrText').value) $('addrText').value = chosenLoc.description;
+  renderAddresses();
+  addrModal.classList.add('open');
+  $('addrText').focus();
+}
+
+$('addrText').addEventListener('input', () => {
+  $('addrSave').disabled = $('addrText').value.trim().length < 2;
+});
+
+function closeAddresses() {
+  addrModal.classList.remove('open');
+}
+
+$('addrOpen').addEventListener('click', openAddresses);
+$('addrClose').addEventListener('click', closeAddresses);
+addrModal.addEventListener('click', (e) => { if (e.target === addrModal) closeAddresses(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && addrModal.classList.contains('open')) closeAddresses(); });
+
+$('addrSave').addEventListener('click', () => {
+  const address = $('addrText').value.trim();
+  if (address.length < 2) return;
+  const list = loadAddresses();
+  if (list.some((a) => a.description === address)) {
+    setBanner('idle', 'Already saved', 'This address is already in your saved addresses.');
+    return;
+  }
+  const name = $('addrName').value.trim() || address.split(',')[0].trim();
+  list.push({ name, description: address });
+  storeAddresses(list);
+  $('addrName').value = '';
+  $('addrText').value = '';
+  renderAddresses();
+});
+
+addrList.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const list = loadAddresses();
+  const item = list[Number(btn.dataset.i)];
+  if (!item) return;
+  if (btn.dataset.act === 'use') {
+    // Put the saved text in the search box. The user clicks Search and picks the matching suggestion.
+    chosenLoc = null;
+    locInput.value = item.description;
+    closeAddresses();
+    openLocPanel(); // the saved text is in the box; the user clicks Search to pick it
+    return;
+  }
+  const ok = await askConfirm({ title: 'Delete saved address?', text: `"${item.name}" will be removed from this browser.`, okLabel: 'Delete' });
+  if (!ok) return;
+  list.splice(Number(btn.dataset.i), 1);
+  storeAddresses(list);
+  renderAddresses();
+});
+
 $('run').addEventListener('click', async () => {
+  if (starting) return;
   const categoriesPicked = selectedSlugs();
   const top = Number($('topRange').value);
   if (!categoriesPicked.length) return;
-  $('results').innerHTML = '<div class="placeholder">Searching… results will appear here when each category finishes.</div>';
-  const res = await fetch('/api/run', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ categories: categoriesPicked, top, pincode: $('pincode').value.trim() }),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    setBanner('error', 'Could not start', data.error || 'Please try again.');
+  const typed = locInput.value.trim();
+  const pincodeTyped = /^\d{6}$/.test(typed) ? typed : '';
+  if (typed && !chosenLoc && !pincodeTyped) {
+    setBanner('error', 'Pick a location', 'Choose a place from the list, or type a 6-digit pincode.');
     return;
   }
-  poll();
+  starting = true;
+  const btn = $('run');
+  btn.disabled = true;
+  btn.textContent = 'Starting…';
+  $('bar').classList.add('indeterminate');
+  $('barFill').style.width = '';
+  setBanner('running', 'Starting…', 'Opening the browser. This can take a few seconds; the button unlocks if it fails.');
+  $('results').innerHTML = '<div class="placeholder">Searching… results will appear here when each category finishes.</div>';
+  try {
+    const res = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        categories: categoriesPicked,
+        top,
+        location: chosenLoc ? chosenLoc.description : null,
+        pincode: chosenLoc ? '' : pincodeTyped,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setBanner('error', 'Could not start', data.error || 'Please try again.');
+      return;
+    }
+  } catch (e) {
+    setBanner('error', 'Could not start', 'The server did not answer. Check that it is running, then try again.');
+    return;
+  } finally {
+    starting = false;
+    btn.textContent = 'Find best discounts';
+    $('bar').classList.remove('indeterminate');
+    poll();
+    schedulePoll(1500); // the run has started or failed: check the state soon
+  }
 });
 
 // Skip, undo a skip, or add a skipped category back. The runner checks the skip list before it starts each category.
@@ -1133,7 +1511,229 @@ $('topRange').addEventListener('input', () => {
 
 applyTheme(document.documentElement.dataset.theme || 'light');
 loadCategories().then(poll);
-setInterval(poll, 1500);
+
+// ---------- loot deals ----------
+const dealRupees = (n) => (n == null ? 'n/a' : `₹${Number(n).toLocaleString('en-IN')}`);
+function dealEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+async function loadDeals() {
+  try {
+    const r = await fetch('/api/deals');
+    renderDeals(r.ok ? await r.json() : null);
+  } catch (e) {
+    console.error('Loot deals failed to load:', e);
+  }
+}
+
+let lastDealsVersion = -1; // the server's deal-check counter the page last reloaded for
+
+// Deal table columns. A column with a key can be sorted. The table starts sorted by discount, highest first.
+const DEAL_COLUMNS = [
+  { label: 'Title', key: 'title' },
+  { label: 'Pincode', key: 'pincode' },
+  { label: 'Why it is a deal' },
+  { label: 'Price / MRP', key: 'price' },
+  { label: 'Discount', key: 'discount' },
+  { label: 'Discount drop', key: 'discdrop' },
+  { label: 'Availability', key: 'avail' },
+];
+const DEAL_DEFAULT_SORT = { key: 'discdrop', dir: -1 }; // biggest discount drop first
+let dealSort = { ...DEAL_DEFAULT_SORT }; // dir: 1 ascending, -1 descending
+let lastDealsData = null;
+
+function dealAvailText(d) {
+  return d.availability && d.availability.notForSale ? 'Not for sale' : (d.availability && d.availability.button === 'Add' ? 'Available' : (d.availability && (d.availability.button || d.availability.status)) || 'Unknown');
+}
+
+// Discount drop in percentage points: last run's discount minus this run's. Positive = the discount fell.
+// Null when the product has no previous run.
+function discountDrop(d) {
+  return d.previous ? (Number(d.previous.discount) || 0) - (Number(d.discount) || 0) : null;
+}
+
+function discountDropCell(d) {
+  const drop = discountDrop(d);
+  if (drop == null) return dealEl('td', 'ddrop none', '—');
+  if (drop > 0) return dealEl('td', 'ddrop ddrop-down', `▼ ${drop}%`);
+  if (drop < 0) return dealEl('td', 'ddrop ddrop-up', `▲ ${-drop}%`);
+  return dealEl('td', 'ddrop none', '0%');
+}
+
+function sortDeals(list) {
+  const value = {
+    title: (d) => d.name || '',
+    pincode: (d) => d.pincode || '',
+    price: (d) => (d.price == null ? null : Number(d.price)),
+    discount: (d) => Number(d.discount) || 0,
+    // Sorted by the size of the change, so the biggest number (either ▼ or ▲) is at the top when descending.
+    discdrop: (d) => { const v = discountDrop(d); return v == null ? null : Math.abs(v); },
+    avail: (d) => dealAvailText(d),
+  }[dealSort.key];
+  return [...list].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1; // missing values always go last
+    if (y == null) return -1;
+    const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
+    return c * dealSort.dir;
+  });
+}
+
+// Click a column header to sort by it; click again to reverse; a third click returns to the default (discount, highest first).
+$('deals').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-key]');
+  if (!th || !lastDealsData) return;
+  const key = th.dataset.key;
+  if (dealSort.key !== key) dealSort = { key, dir: 1 };
+  else if (dealSort.dir === 1) dealSort = { key, dir: -1 };
+  else dealSort = { ...DEAL_DEFAULT_SORT };
+  renderDeals(lastDealsData);
+});
+
+function renderDeals(data) {
+  const box = $('deals');
+  box.replaceChildren();
+  if (!data || !data.locations || !data.locations.length) {
+    box.append(dealEl('div', 'placeholder', 'No deal check has been run yet. Run a search, or press “Check latest run for deals”.'));
+    return;
+  }
+  const firstOnly = data.locations.filter((l) => l.firstRun).length;
+  const n = data.deals.length;
+  let text = `${n} deal${n === 1 ? '' : 's'} across ${data.locations.length} location${data.locations.length === 1 ? '' : 's'}.`;
+  if (firstOnly) text += ` ${firstOnly} location${firstOnly === 1 ? ' has' : 's have'} only a first run so far, so no deals yet.`;
+  box.append(dealEl('p', 'hint', text));
+  if (!n) {
+    box.append(dealEl('div', 'placeholder', 'No deals found.'));
+    return;
+  }
+  lastDealsData = data;
+  const table = dealEl('table', 'dtable');
+  table.id = 'dealTable';
+  const head = dealEl('tr');
+  DEAL_COLUMNS.forEach((col) => {
+    const th = dealEl('th', col.key ? 'sortable' : '');
+    th.textContent = col.label;
+    if (col.key) {
+      th.dataset.key = col.key;
+      const arrow = dealEl('span', 'arrow');
+      if (dealSort.key === col.key) arrow.textContent = dealSort.dir === 1 ? ' ▲' : ' ▼';
+      th.append(arrow);
+      if (dealSort.key === col.key) th.classList.add('sorted');
+    }
+    head.append(th);
+  });
+  table.append(dealEl('thead'), dealEl('tbody'));
+  table.tHead.append(head);
+  for (const d of sortDeals(data.deals)) {
+    const tr = dealEl('tr');
+
+    const titleCell = dealEl('td', 'dtitle');
+    const titleRow = dealEl('div', 'dtitle-row');
+    if (d.image) {
+      const img = dealEl('img', 'dthumb');
+      img.src = d.image;
+      img.alt = '';
+      img.loading = 'lazy';
+      titleRow.append(img);
+    }
+    const link = dealEl('a', '', d.name);
+    link.href = d.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    titleRow.append(link);
+    titleCell.append(titleRow);
+
+    const pin = dealEl('td', 'dpin', d.pincode || '—');
+    pin.title = d.place || '';
+
+    const why = dealEl('td', 'dwhy');
+    const priceErr = d.reasons.find((r) => r.type === 'price-error');
+    if (priceErr) {
+      // A price error is flagged with a tag; the text after it says what looked wrong.
+      why.append(dealEl('span', 'tag-price-error', 'Possible PRICE ERROR'));
+      why.append(dealEl('div', 'why-price-error', priceErr.text.replace(/^Possible price error:\s*/, '')));
+    }
+    if (d.previous && d.previous.price != null) {
+      const hist = dealEl('div', 'dhist');
+      hist.append(
+        dealEl('div', 'dhist-was', `Was ${dealRupees(d.previous.price)} · ${d.previous.discount || 0}% off`),
+        dealEl('div', 'dhist-now', `Now ${dealRupees(d.price)} · ${d.discount || 0}% off`),
+      );
+      why.append(hist);
+    } else if (!priceErr && d.reasons.length) {
+      why.append(dealEl('div', 'why-' + d.reasons[0].type, d.reasons[0].text));
+    }
+
+    const priceTd = dealEl('td', 'dnum');
+    priceTd.append(dealEl('div', 'dprice-now', dealRupees(d.price)));
+    priceTd.append(dealEl('div', 'dmrp', d.mrp != null ? dealRupees(d.mrp) : 'n/a'));
+
+    const avail = dealAvailText(d);
+    tr.append(
+      titleCell,
+      pin,
+      why,
+      priceTd,
+      dealEl('td', 'dnum ' + (d.discount > 0 ? 'pdisc' : 'none'), d.discount > 0 ? `${d.discount}% off` : 'No discount'),
+      discountDropCell(d),
+      dealEl('td', 'pavail', avail),
+    );
+    table.tBodies[0].append(tr);
+  }
+  const wrap = dealEl('div', 'table-scroll tall');
+  wrap.append(table);
+  box.append(wrap);
+}
+
+// Status polling: fast while a run is going, slow when idle, and very slow when the tab is in the background.
+// One timer chain only; schedulePoll() restarts it when the state changes.
+let pollTimer = null;
+function pollDelay() {
+  if (document.hidden) return 30000;
+  return lastRunning || starting ? 1500 : 8000;
+}
+function schedulePoll(delay = pollDelay()) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(async () => {
+    await poll();
+    schedulePoll();
+  }, delay);
+}
+document.addEventListener('visibilitychange', () => schedulePoll(document.hidden ? pollDelay() : 0));
+schedulePoll(0);
+
+// Restore the last location picked in this browser before the lists load.
+const savedLocation = localStorage.getItem('bb.lastLocation');
+if (savedLocation) {
+  chosenLoc = { description: savedLocation };
+  locDisplay.textContent = savedLocation;
+}
+loadDeals();
+
+// Query string that asks the server for the lists saved for the chosen place.
+function locQuery() {
+  return chosenLoc ? '?location=' + encodeURIComponent(chosenLoc.description) : '';
+}
+
+// ---------- saved results for the chosen location ----------
+// Shows the latest saved run for the chosen place in the same results view as a live run.
+async function loadProducts() {
+  try {
+    const r = await fetch('/api/products' + locQuery());
+    renderResults(r.ok ? await r.json() : null);
+  } catch (e) {
+    console.error('Saved results failed to load:', e);
+    $('results').innerHTML = '<div class="placeholder">Cannot reach the local server.</div>';
+  }
+}
+
+loadProducts();
 </script>
 </body>
 </html>
