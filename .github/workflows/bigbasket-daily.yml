@@ -1,16 +1,82 @@
 name: BigBasket top discounts
 
 on:
- schedule:
-   # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
-   # Scheduled runs need the self-hosted runner to be online at that time.
-   - cron: '30 3 * * *'
+ # schedule:
+ #   # GitHub cron uses UTC. '30 3 * * *' = 03:30 UTC = 09:00 IST every day.
+ #   # Scheduled runs need the self-hosted runner to be online at that time.
+ #   - cron: '30 3 * * *'
  workflow_dispatch:
+   # Checkboxes: tick the categories to scrape, or tick "all".
+   # GitHub's form has no multi-select dropdown, so each category is its own checkbox.
    inputs:
-     categories:
-       description: 'Comma-separated main category slugs, or "all"'
-       required: false
-       default: 'all'
+     all:
+       description: 'ALL 16 categories (overrides the checkboxes below)'
+       type: boolean
+       default: false
+     electronics:
+       description: 'Electronics'
+       type: boolean
+       default: false
+     fashion:
+       description: 'Fashion'
+       type: boolean
+       default: false
+     food-court:
+       description: 'Food Court'
+       type: boolean
+       default: false
+     pharmacy-wellness:
+       description: 'Pharmacy & Wellness'
+       type: boolean
+       default: false
+     fruits-vegetables:
+       description: 'Fruits & Vegetables'
+       type: boolean
+       default: true
+     foodgrains-oil-masala:
+       description: 'Foodgrains, Oil & Masala'
+       type: boolean
+       default: false
+     bakery-cakes-dairy:
+       description: 'Bakery, Cakes & Dairy'
+       type: boolean
+       default: false
+     beverages:
+       description: 'Beverages'
+       type: boolean
+       default: false
+     snacks-branded-foods:
+       description: 'Snacks & Branded Foods'
+       type: boolean
+       default: false
+     beauty-hygiene:
+       description: 'Beauty & Hygiene'
+       type: boolean
+       default: false
+     cleaning-household:
+       description: 'Cleaning & Household'
+       type: boolean
+       default: false
+     kitchen-garden-pets:
+       description: 'Kitchen, Garden & Pets'
+       type: boolean
+       default: false
+     eggs-meat-fish:
+       description: 'Eggs, Meat & Fish'
+       type: boolean
+       default: false
+     gourmet-world-food:
+       description: 'Gourmet & World Food'
+       type: boolean
+       default: false
+     baby-care:
+       description: 'Baby Care'
+       type: boolean
+       default: false
+     paan-corner:
+       description: 'Paan Corner'
+       type: boolean
+       default: false
      top:
        description: 'Top N discounted products per category'
        required: false
@@ -37,44 +103,60 @@ jobs:
      run:
        shell: powershell
    steps:
+     # clean: false keeps node_modules in the workspace between runs (no cache upload/download needed).
      - name: Check out repository
        uses: actions/checkout@v4
+       with:
+         clean: false
 
      - name: Set up Node.js
        uses: actions/setup-node@v4
        with:
          node-version: 20
 
-     # Keep node_modules and the Playwright browser between runs, so later runs skip the downloads.
-     - name: Restore npm packages
-       id: nm
-       uses: actions/cache@v4
-       with:
-         path: node_modules
-         key: nm-windows-${{ hashFiles('package-lock.json') }}
+     # Runs npm ci only when package-lock.json changed since the last install.
+     - name: Install npm packages if needed
+       run: |
+         $hash = (Get-FileHash package-lock.json -Algorithm SHA256).Hash
+         $marker = 'node_modules/.deps-hash'
+         if ((Test-Path $marker) -and ((Get-Content $marker) -eq $hash)) {
+           Write-Host 'Dependencies unchanged, skipping npm ci'
+         } else {
+           npm ci
+           if ($LASTEXITCODE -ne 0) { exit 1 }
+           Set-Content -Path $marker -Value $hash
+         }
 
-     - name: Install npm packages
-       if: steps.nm.outputs.cache-hit != 'true'
-       run: npm ci
-
-     - name: Restore Playwright browser
-       id: pw
-       uses: actions/cache@v4
-       with:
-         path: ~\AppData\Local\ms-playwright
-         key: pw-windows-${{ hashFiles('package-lock.json') }}
-
-     - name: Install Chromium for Playwright
-       if: steps.pw.outputs.cache-hit != 'true'
+     # Playwright keeps its browser in the user profile, so this only downloads when it is missing or outdated.
+     - name: Make sure Chromium is installed
        run: npx playwright install chromium
+
+     - name: Clear results from the previous run
+       run: Remove-Item -Path results -Recurse -Force -ErrorAction SilentlyContinue
 
      - name: Run scraper
        id: scrape
        env:
-         CATS: ${{ inputs.categories || 'all' }}
+         EVENT: ${{ github.event_name }}
+         INPUTS_JSON: ${{ toJSON(inputs) }}
          TOP: ${{ inputs.top || '5' }}
          PIN: ${{ inputs.pincode || '411033' }}
-       run: node bigbasket_top_products.js --categories=$env:CATS --top=$env:TOP --pincode=$env:PIN
+       run: |
+         # Scheduled runs have no checkboxes, so they scrape all categories.
+         $slugs = 'electronics,fashion,food-court,pharmacy-wellness,fruits-vegetables,foodgrains-oil-masala,bakery-cakes-dairy,beverages,snacks-branded-foods,beauty-hygiene,cleaning-household,kitchen-garden-pets,eggs-meat-fish,gourmet-world-food,baby-care,paan-corner'.Split(',')
+         if ($env:EVENT -ne 'workflow_dispatch') {
+           $cats = 'all'
+         } else {
+           $in = $env:INPUTS_JSON | ConvertFrom-Json
+           if ("$($in.all)" -eq 'true') {
+             $cats = 'all'
+           } else {
+             $cats = ($slugs | Where-Object { "$($in.$_)" -eq 'true' }) -join ','
+             if (-not $cats) { Write-Host 'No category selected. Tick at least one checkbox or ALL.'; exit 1 }
+           }
+         }
+         Write-Host "Categories: $cats"
+         node bigbasket_top_products.js --categories=$cats --top=$env:TOP --pincode=$env:PIN
 
      - name: Save results as artifact
        if: always()
